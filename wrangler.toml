@@ -1,0 +1,11 @@
+name = "play12"
+compatibility_date = "2025-05-01"
+pages_build_output_dir = "dist"
+
+# Cloudflare D1 veritabanını oluşturduktan sonra database_id alanını doldurun:
+# npx wrangler d1 create play12-db
+# npx wrangler d1 execute play12-db --remote --file=./db/schema.sql
+[[d1_databases]]
+binding = "DB"
+database_name = "play12-db"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
