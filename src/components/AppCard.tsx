@@ -1,17 +1,13 @@
 import { useState } from 'react';
 import {
   Check,
-  CheckCircle2,
+  ChevronDown,
   ExternalLink,
   MessageSquare,
   Send,
-  Users,
-  Calendar,
-  Sparkles,
 } from 'lucide-react';
 import type { Translations } from '../i18n';
 import type { Language, TestApp, TesterMembership } from '../types';
-import SpotlightCard from './reactbits/SpotlightCard';
 
 interface AppCardProps {
   app: TestApp;
@@ -34,7 +30,7 @@ export function AppCard({
   onCheckin,
   onAddFeedback,
 }: AppCardProps) {
-  const [showFeedback, setShowFeedback] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [feedbackText, setFeedbackText] = useState('');
   const [deviceInfo, setDeviceInfo] = useState('');
 
@@ -42,14 +38,6 @@ export function AppCard({
   const checkedInToday = Boolean(membership?.checkinDates.includes(todayKey));
   const testerRatio = Math.min(100, Math.round((app.testersCount / app.targetTesters) * 100));
   const targetReached = app.testersCount >= app.targetTesters;
-  const remaining = Math.max(0, app.targetTesters - app.testersCount);
-
-  const initials = app.name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((word) => word[0]?.toUpperCase() ?? '')
-    .join('');
-
   const description = lang === 'tr' ? app.descriptionTr : app.descriptionEn;
 
   const handleFeedbackSubmit = (e: React.FormEvent) => {
@@ -61,185 +49,161 @@ export function AppCard({
   };
 
   return (
-    <SpotlightCard
-      theme="dark"
-      spotlightColor={app.accentColor}
-      intensity={0.16}
-      borderGlow={0.7}
-      spotlightSize={260}
-      className="flex h-full flex-col justify-between !rounded-2xl !p-5"
-    >
-      <div>
-        {/* Card Header */}
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 items-start gap-3">
-            <div
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-sm font-bold text-[#0b0b0c] shadow-inner"
-              style={{
-                backgroundColor: app.accentColor,
-                boxShadow: `0 0 24px -6px ${app.accentColor}`,
-              }}
+    <div className="group transition-colors hover:bg-white/[0.02]">
+      {/* Primary Scannable Directory Row */}
+      <div className="grid grid-cols-1 items-center gap-4 px-5 py-4 lg:grid-cols-12">
+        {/* App Identity & One-line Summary */}
+        <div className="min-w-0 lg:col-span-5">
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setExpanded((v) => !v)}
+              className="truncate text-left text-[15px] font-medium tracking-[-0.015em] text-[#fafafa] hover:underline"
             >
-              {initials}
-            </div>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <h3 className="truncate text-base font-semibold tracking-tight text-white">
-                  {app.name}
-                </h3>
-                {app.isOwn && (
-                  <span className="rounded-full border border-violet-400/30 bg-violet-400/15 px-2 py-0.5 text-[10px] font-semibold text-violet-200">
-                    {t.marketplace.yourAppBadge}
-                  </span>
-                )}
-              </div>
-              <p className="truncate font-mono text-[11px] text-[#8e8e98]">{app.packageId}</p>
-              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[#a4a4ab]">
-                <span className="font-medium text-zinc-300">{app.developerName}</span>
-                <span className="text-zinc-600">•</span>
-                <span className="rounded-md border border-white/[0.07] bg-white/[0.04] px-1.5 py-0.5 text-[10px] font-medium text-zinc-300">
-                  {t.categories[app.category]}
-                </span>
-              </div>
-            </div>
+              {app.name}
+            </button>
+            <span className="shrink-0 text-xs text-[#7c7c85]">
+              {t.categories[app.category]}
+            </span>
+            {app.isOwn && (
+              <span className="shrink-0 rounded bg-white/[0.08] px-1.5 py-0.5 text-[10px] font-medium text-zinc-300">
+                {t.marketplace.yourAppBadge}
+              </span>
+            )}
           </div>
+          <p className="mt-0.5 truncate font-mono text-[11px] text-[#6d6d76]">
+            {app.packageId} · {app.developerName}
+          </p>
+          <p className="mt-1.5 line-clamp-1 text-[13px] text-[#a4a4ab]">{description}</p>
+        </div>
 
-          <div
-            className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold ${
-              targetReached
-                ? 'border border-emerald-400/30 bg-emerald-400/10 text-emerald-300'
-                : 'border border-amber-400/25 bg-amber-400/10 text-amber-200'
-            }`}
-          >
-            {targetReached ? t.marketplace.targetReachedBadge : t.marketplace.needsCount(remaining)}
+        {/* Testers Progress (quiet inline meter) */}
+        <div className="flex items-center gap-6 lg:col-span-3">
+          <div className="min-w-[116px]">
+            <div className="flex items-baseline justify-between gap-2 text-xs">
+              <span className="font-mono font-medium text-[#fafafa]">
+                {app.testersCount}/{app.targetTesters}
+              </span>
+              <span className="font-mono text-[11px] text-[#7c7c85]">
+                {t.marketplace.dayProgress} {app.currentDay}/{app.targetDays}
+              </span>
+            </div>
+            <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-white/[0.08]">
+              <div
+                className={`h-full rounded-full transition-all duration-300 ${
+                  targetReached ? 'bg-emerald-400' : 'bg-zinc-200'
+                }`}
+                style={{ width: `${testerRatio}%` }}
+              />
+            </div>
           </div>
         </div>
 
-        {/* Description */}
-        <p className="mt-3.5 text-sm leading-relaxed text-[#a4a4ab]">{description}</p>
-
-        {/* Progress Metrics */}
-        <div className="mt-4 rounded-xl border border-white/[0.06] bg-[#0b0b0c]/80 p-3.5">
-          <div className="flex items-center justify-between text-xs font-medium">
-            <span className="flex items-center gap-1.5 text-zinc-200">
-              <Users className="h-3.5 w-3.5 text-emerald-400" />
-              <span className="font-mono">{app.testersCount}</span> / {app.targetTesters}{' '}
-              {t.marketplace.testersProgress}
-            </span>
-            <span className="flex items-center gap-1 font-mono text-[#a4a4ab]">
-              <Calendar className="h-3.5 w-3.5 text-zinc-500" />
-              {t.marketplace.dayProgress} {app.currentDay}/{app.targetDays}
-            </span>
+        {/* Links + Quiet Action Controls */}
+        <div className="flex flex-wrap items-center justify-between gap-2 lg:col-span-4 lg:justify-end">
+          <div className="flex items-center gap-3 text-xs text-[#a4a4ab]">
+            <a
+              href={app.googleGroupUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 transition-colors hover:text-[#fafafa]"
+            >
+              <span>{lang === 'tr' ? 'Grup' : 'Group'}</span>
+              <ExternalLink className="h-3 w-3 opacity-60" />
+            </a>
+            <a
+              href={app.playWebUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 transition-colors hover:text-[#fafafa]"
+            >
+              <span>Play</span>
+              <ExternalLink className="h-3 w-3 opacity-60" />
+            </a>
           </div>
-          <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
-            <div
-              className={`h-full rounded-full transition-all duration-500 ${
-                targetReached
-                  ? 'bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.6)]'
-                  : 'bg-amber-400'
+
+          <div className="flex items-center gap-1.5">
+            {!isJoined ? (
+              <button
+                type="button"
+                onClick={() => onJoinTest(app.id)}
+                className="inline-flex h-8 items-center rounded-[8px] border border-white/[0.12] bg-[#1b1b1e] px-3 text-xs font-medium text-[#fafafa] transition-colors hover:border-white/25 hover:bg-[#fafafa] hover:text-[#0b0b0c]"
+              >
+                {lang === 'tr' ? 'Teste Katıl' : 'Join Test'}
+              </button>
+            ) : checkedInToday ? (
+              <span className="inline-flex h-8 items-center gap-1 rounded-[8px] border border-emerald-400/20 bg-emerald-400/[0.07] px-2.5 text-xs font-medium text-emerald-300">
+                <Check className="h-3.5 w-3.5" />
+                {membership?.daysCompleted}/14
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onCheckin(app.id)}
+                className="inline-flex h-8 items-center gap-1 rounded-[8px] bg-emerald-400 px-3 text-xs font-medium text-[#0b0b0c] transition-colors hover:bg-emerald-300"
+              >
+                <Check className="h-3.5 w-3.5" />
+                {lang === 'tr' ? 'Check-in' : 'Check in'} ({membership?.daysCompleted}/14)
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setExpanded((v) => !v)}
+              className={`inline-flex h-8 items-center gap-1 rounded-[8px] border px-2.5 text-xs transition-colors ${
+                expanded
+                  ? 'border-white/20 bg-white/10 text-white'
+                  : 'border-white/[0.08] bg-transparent text-[#8e8e98] hover:border-white/[0.14] hover:text-white'
               }`}
-              style={{ width: `${testerRatio}%` }}
-            />
+              title={t.marketplace.feedbacks}
+            >
+              <MessageSquare className="h-3 w-3" />
+              <span className="font-mono text-[11px]">{app.feedbacks.length}</span>
+              <ChevronDown
+                className={`h-3 w-3 transition-transform ${expanded ? 'rotate-180' : ''}`}
+              />
+            </button>
           </div>
-        </div>
-
-        {/* Opt-in Links */}
-        <div className="mt-3.5 grid grid-cols-2 gap-2">
-          <a
-            href={app.googleGroupUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.03] px-2.5 py-2 text-xs font-medium text-zinc-200 transition-colors hover:border-white/15 hover:bg-white/[0.08] hover:text-white"
-          >
-            <span>{t.marketplace.openGroup}</span>
-            <ExternalLink className="h-3 w-3 text-zinc-500" />
-          </a>
-          <a
-            href={app.playWebUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.03] px-2.5 py-2 text-xs font-medium text-zinc-200 transition-colors hover:border-white/15 hover:bg-white/[0.08] hover:text-white"
-          >
-            <span>{t.marketplace.openPlayWeb}</span>
-            <ExternalLink className="h-3 w-3 text-zinc-500" />
-          </a>
         </div>
       </div>
 
-      {/* Actions */}
-      <div className="mt-4 border-t border-white/[0.07] pt-3.5">
-        <div className="flex items-center gap-2">
-          {!isJoined ? (
-            <button
-              type="button"
-              onClick={() => onJoinTest(app.id)}
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-white px-3.5 py-2.5 text-xs font-semibold text-[#0b0b0c] transition-all hover:bg-emerald-300 active:scale-[0.98]"
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              {t.marketplace.joinTest}
-            </button>
-          ) : checkedInToday ? (
-            <div className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-emerald-400/25 bg-emerald-400/10 px-3.5 py-2.5 text-xs font-semibold text-emerald-300">
-              <CheckCircle2 className="h-4 w-4" />
-              {t.marketplace.checkedInToday} ({membership?.daysCompleted}/14)
+      {/* Expandable Inline Drawer (Full Details + Feedbacks) */}
+      {expanded && (
+        <div className="border-t border-white/[0.05] bg-[#0e0e10] px-5 py-4">
+          <p className="max-w-3xl text-[13px] leading-relaxed text-[#b4b4bc]">{description}</p>
+
+          <div className="mt-4 grid gap-4 lg:grid-cols-12">
+            <div className="lg:col-span-7">
+              <p className="text-[11px] font-medium uppercase tracking-wider text-[#6d6d76]">
+                {t.marketplace.feedbacks} ({app.feedbacks.length})
+              </p>
+              {app.feedbacks.length === 0 ? (
+                <p className="mt-2 text-xs text-[#7c7c85]">{t.marketplace.noFeedbackYet}</p>
+              ) : (
+                <ul className="mt-2 divide-y divide-white/[0.05] rounded-xl border border-white/[0.06] bg-[#131315]">
+                  {app.feedbacks.map((fb) => (
+                    <li key={fb.id} className="px-3.5 py-2.5 text-xs">
+                      <div className="flex items-center justify-between gap-2 text-[11px] text-[#7c7c85]">
+                        <span className="font-medium text-zinc-300">{fb.author}</span>
+                        <span className="font-mono">{fb.device}</span>
+                      </div>
+                      <p className="mt-1 text-zinc-300">{fb.text}</p>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => onCheckin(app.id)}
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-400 px-3.5 py-2.5 text-xs font-semibold text-[#0b0b0c] transition-all hover:bg-emerald-300 active:scale-[0.98]"
-            >
-              <Check className="h-4 w-4" />
-              {t.marketplace.checkinToday} ({membership?.daysCompleted}/14)
-            </button>
-          )}
 
-          <button
-            type="button"
-            onClick={() => setShowFeedback((v) => !v)}
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-medium transition-colors ${
-              showFeedback
-                ? 'border-white/20 bg-white/15 text-white'
-                : 'border-white/[0.08] bg-white/[0.04] text-[#a4a4ab] hover:bg-white/[0.09] hover:text-white'
-            }`}
-            title={t.marketplace.feedbacks}
-          >
-            <MessageSquare className="h-3.5 w-3.5" />
-            <span className="font-mono">{app.feedbacks.length}</span>
-          </button>
-        </div>
-
-        {/* Collapsible Feedback Section */}
-        {showFeedback && (
-          <div className="mt-3.5 rounded-xl border border-white/[0.08] bg-[#0b0b0c]/90 p-3">
-            <h4 className="text-xs font-semibold text-zinc-200">{t.marketplace.feedbacks}</h4>
-
-            {app.feedbacks.length === 0 ? (
-              <p className="mt-1.5 text-xs text-[#8e8e98]">{t.marketplace.noFeedbackYet}</p>
-            ) : (
-              <ul className="mt-2 space-y-2">
-                {app.feedbacks.map((fb) => (
-                  <li
-                    key={fb.id}
-                    className="rounded-lg border border-white/[0.06] bg-[#151517] p-2.5 text-xs"
-                  >
-                    <div className="flex items-center justify-between gap-2 text-[11px] text-[#8e8e98]">
-                      <span className="font-semibold text-zinc-200">{fb.author}</span>
-                      <span className="font-mono">{fb.device}</span>
-                    </div>
-                    <p className="mt-1 text-zinc-300">{fb.text}</p>
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            <form onSubmit={handleFeedbackSubmit} className="mt-3 space-y-2">
+            <form onSubmit={handleFeedbackSubmit} className="space-y-2 lg:col-span-5">
+              <p className="text-[11px] font-medium uppercase tracking-wider text-[#6d6d76]">
+                {t.marketplace.addFeedback}
+              </p>
               <input
                 type="text"
                 value={deviceInfo}
                 onChange={(e) => setDeviceInfo(e.target.value)}
                 placeholder={t.marketplace.devicePlaceholder}
-                className="w-full rounded-lg border border-white/[0.09] bg-[#151517] px-2.5 py-1.5 text-xs text-white placeholder:text-zinc-500 focus:border-emerald-400/60 focus:outline-none"
+                className="w-full rounded-[8px] border border-white/[0.08] bg-[#151517] px-3 py-2 text-xs text-white placeholder:text-zinc-500 focus:border-white/25 focus:outline-none"
               />
               <div className="flex gap-1.5">
                 <input
@@ -247,11 +211,11 @@ export function AppCard({
                   value={feedbackText}
                   onChange={(e) => setFeedbackText(e.target.value)}
                   placeholder={t.marketplace.feedbackPlaceholder}
-                  className="flex-1 rounded-lg border border-white/[0.09] bg-[#151517] px-2.5 py-1.5 text-xs text-white placeholder:text-zinc-500 focus:border-emerald-400/60 focus:outline-none"
+                  className="flex-1 rounded-[8px] border border-white/[0.08] bg-[#151517] px-3 py-2 text-xs text-white placeholder:text-zinc-500 focus:border-white/25 focus:outline-none"
                 />
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-400 px-3 py-1.5 text-xs font-semibold text-[#0b0b0c] hover:bg-emerald-300"
+                  className="inline-flex items-center gap-1 rounded-[8px] bg-[#fafafa] px-3 py-2 text-xs font-medium text-[#0b0b0c] hover:bg-white"
                 >
                   <Send className="h-3 w-3" />
                   {t.marketplace.sendFeedback}
@@ -259,8 +223,8 @@ export function AppCard({
               </div>
             </form>
           </div>
-        )}
-      </div>
-    </SpotlightCard>
+        </div>
+      )}
+    </div>
   );
 }

@@ -1,288 +1,230 @@
 import { useState } from 'react';
-import { ArrowRight, CheckCircle2, ShieldCheck, Users, CalendarCheck2, Zap, Sparkles } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import type { Translations } from '../i18n';
-import type { Language } from '../types';
+import type { Language, TestApp } from '../types';
 import GradientWaves from './reactbits/GradientWaves';
-import ShinyText from './reactbits/ShinyText';
-import GradientText from './reactbits/GradientText';
-import StarBorder from './reactbits/StarBorder';
 
 interface HeroSectionProps {
   t: Translations;
   lang: Language;
-  totalApps: number;
-  totalTesters: number;
+  apps: TestApp[];
   onOpenSubmit: () => void;
   onScrollToApps: () => void;
 }
 
-type WavePresetKey = 'aurora' | 'dusk' | 'ocean' | 'emerald';
+type WavePresetKey = 'dusk' | 'ocean' | 'silk' | 'aurora';
 
 const WAVE_PRESETS: Record<
   WavePresetKey,
   {
     label: string;
-    dot: string;
     horizonColor: string;
     waveColor: string;
     crestColor: string;
-    gradientText: string[];
-    starColor: string;
   }
 > = {
-  emerald: {
-    label: 'Emerald',
-    dot: '#34d399',
-    horizonColor: '#064e3b',
-    waveColor: '#10b981',
-    crestColor: '#a7f3d0',
-    gradientText: ['#34d399', '#38bdf8', '#a78bfa', '#34d399'],
-    starColor: '#34d399',
-  },
   dusk: {
     label: 'Dusk',
-    dot: '#c4b5fd',
-    horizonColor: '#312e81',
-    waveColor: '#8b5cf6',
-    crestColor: '#f5d0fe',
-    gradientText: ['#c4b5fd', '#f9a8d4', '#38bdf8', '#c4b5fd'],
-    starColor: '#c4b5fd',
+    horizonColor: '#1f1635',
+    waveColor: '#6d4aff',
+    crestColor: '#e4d4ff',
   },
   ocean: {
     label: 'Ocean',
-    dot: '#38bdf8',
-    horizonColor: '#0c4a6e',
-    waveColor: '#0ea5e9',
-    crestColor: '#bae6fd',
-    gradientText: ['#38bdf8', '#34d399', '#818cf8', '#38bdf8'],
-    starColor: '#38bdf8',
+    horizonColor: '#0c2338',
+    waveColor: '#2a7fff',
+    crestColor: '#cce6ff',
+  },
+  silk: {
+    label: 'Silk',
+    horizonColor: '#1c1c20',
+    waveColor: '#71717a',
+    crestColor: '#f4f4f5',
   },
   aurora: {
     label: 'Aurora',
-    dot: '#f9a8d4',
-    horizonColor: '#1e1b4b',
-    waveColor: '#ec4899',
-    crestColor: '#67e8f9',
-    gradientText: ['#f9a8d4', '#c4b5fd', '#34d399', '#f9a8d4'],
-    starColor: '#f472b6',
+    horizonColor: '#0a2922',
+    waveColor: '#10b981',
+    crestColor: '#d1fae5',
   },
 };
 
 export function HeroSection({
   t,
   lang,
-  totalApps,
-  totalTesters,
+  apps,
   onOpenSubmit,
   onScrollToApps,
 }: HeroSectionProps) {
-  const [presetKey, setPresetKey] = useState<WavePresetKey>('emerald');
+  const [presetKey, setPresetKey] = useState<WavePresetKey>('dusk');
   const preset = WAVE_PRESETS[presetKey];
 
+  const realTesters = apps.reduce((sum, app) => sum + app.testersCount, 0);
+  const needsTestersApps = apps.filter((a) => a.testersCount < a.targetTesters).slice(0, 3);
+  const featuredApps = needsTestersApps.length > 0 ? needsTestersApps : apps.slice(0, 3);
+
   return (
-    <section className="relative mx-auto max-w-[1276px] px-4 pt-5 pb-10 sm:px-6 sm:pt-7">
-      {/* React Bits signature framed interactive WebGL stage */}
-      <div className="relative overflow-hidden rounded-[28px] border border-white/[0.09] bg-[#0b0b0c] shadow-[0_24px_80px_-24px_rgba(0,0,0,0.9)]">
-        {/* Live WebGL GradientWaves from DavidHDev/react-bits */}
-        <div className="pointer-events-none absolute inset-0 opacity-75">
-          <GradientWaves
-            backgroundColor="#0b0b0c"
-            horizonColor={preset.horizonColor}
-            waveColor={preset.waveColor}
-            crestColor={preset.crestColor}
-            tilt={40}
-            amplitude={1.4}
-            swell={14}
-            speed={0.45}
-            fogDepth={1.3}
-            brightness={0.95}
-            mouseInteraction={true}
-            swellOnClick={false}
-          />
-          <div className="absolute inset-0 bg-gradient-to-b from-[#0b0b0c]/60 via-[#0b0b0c]/45 to-[#0b0b0c]/95" />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#0b0b0c]/85 via-[#0b0b0c]/30 to-[#0b0b0c]/75" />
-        </div>
+    <section className="relative overflow-hidden border-b border-white/[0.06] bg-[#0b0b0c]">
+      {/* Subtle architectural dot field behind top intro (matching reactbits.dev) */}
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 h-[520px] opacity-35"
+        style={{
+          backgroundImage: 'radial-gradient(rgba(255,255,255,0.16) 1px, transparent 1px)',
+          backgroundSize: '24px 24px',
+          maskImage: 'linear-gradient(to bottom, black 20%, transparent 100%)',
+          WebkitMaskImage: 'linear-gradient(to bottom, black 20%, transparent 100%)',
+        }}
+      />
 
-        <div className="relative z-10 px-6 py-12 sm:px-10 sm:py-16 lg:px-12 lg:py-20">
-          {/* Top bar inside stage: announcement pill + live shader preset switcher */}
-          <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex items-center gap-2 rounded-full border border-white/[0.12] bg-[#151517]/80 px-3.5 py-1.5 backdrop-blur-md">
-              <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
-              <ShinyText
-                text={t.hero.badge}
-                color="#b4b4bc"
-                shineColor="#ffffff"
-                speed={3.2}
-                className="text-xs font-medium tracking-tight"
-              />
-            </div>
+      <div className="relative z-10 mx-auto max-w-[1276px] px-4 pt-16 pb-14 sm:px-6 sm:pt-24 sm:pb-16">
+        {/* Centered React Bits HeroIntro */}
+        <header className="mx-auto flex max-w-3xl flex-col items-center text-center">
+          {/* Two-part lh-chip */}
+          <button
+            type="button"
+            onClick={onScrollToApps}
+            className="mb-6 inline-flex h-8 items-center gap-2 rounded-[10px] bg-[#1b1b1c] pl-1 pr-3 text-[13px] font-medium tracking-[-0.01em] text-[#fafafa] transition-colors hover:bg-[#252528]"
+          >
+            <span className="inline-flex h-6 items-center rounded-[6px] bg-[#fafafa] px-2 text-[11px] font-semibold text-[#0b0b0c]">
+              12×14
+            </span>
+            <span className="text-zinc-300">
+              {lang === 'tr'
+                ? 'Google Play kapalı test kuralı için karşılıklı topluluk'
+                : 'Mutual closed-testing exchange for Google Play'}
+            </span>
+          </button>
 
-            <div className="inline-flex items-center gap-1 rounded-full border border-white/[0.1] bg-[#0b0b0c]/70 p-1 backdrop-blur-md">
-              {(Object.keys(WAVE_PRESETS) as WavePresetKey[]).map((key) => {
-                const item = WAVE_PRESETS[key];
-                const active = presetKey === key;
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setPresetKey(key)}
-                    className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium transition-all ${
-                      active
-                        ? 'bg-white/12 text-white'
-                        : 'text-[#a4a4ab] hover:text-white'
-                    }`}
-                  >
-                    <span
-                      className="h-2 w-2 rounded-full"
-                      style={{ backgroundColor: item.dot }}
-                    />
-                    <span className="hidden sm:inline">{item.label}</span>
-                  </button>
-                );
-              })}
-            </div>
+          {/* Pure monochrome Geist display heading */}
+          <h1 className="rb-heading text-[38px] font-medium tracking-[-0.045em] text-[#fafafa] sm:text-[54px] lg:text-[62px]">
+            {lang === 'tr' ? (
+              <>
+                12 gerçek deneyici bul,
+                <br />
+                14 günü birlikte tamamla.
+              </>
+            ) : (
+              <>
+                Find 12 real testers,
+                <br />
+                finish 14 days together.
+              </>
+            )}
+          </h1>
+
+          {/* Concise two-line lede */}
+          <p className="mt-5 max-w-[54ch] text-[15px] leading-relaxed text-[#f8f8f8]/60 sm:text-[17px]">
+            {lang === 'tr' ? (
+              <>
+                Bağımsız Android geliştiricileri birbirinin uygulamasını{' '}
+                <strong className="font-medium text-[#fafafa]">14 gün kesintisiz</strong> test eder.{' '}
+                Ücretsiz katıl, uygulamanı ekle ve{' '}
+                <strong className="font-medium text-[#fafafa]">üretim onayına</strong> hazırlan.
+              </>
+            ) : (
+              <>
+                Indie Android developers test each other’s apps for{' '}
+                <strong className="font-medium text-[#fafafa]">14 continuous days</strong>. Join
+                free, list your opt-in links, and pass{' '}
+                <strong className="font-medium text-[#fafafa]">production review</strong>.
+              </>
+            )}
+          </p>
+
+          {/* Clean monochrome primary + ghost actions */}
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={onScrollToApps}
+              className="inline-flex h-11 items-center gap-2 rounded-[10px] bg-[#fafafa] px-5 text-sm font-medium text-[#0b0b0c] transition-all hover:bg-white active:scale-[0.98]"
+            >
+              {t.hero.ctaSecondary}
+              <ArrowRight className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={onOpenSubmit}
+              className="inline-flex h-11 items-center gap-2 rounded-[10px] border border-white/[0.08] bg-[#1b1b1c] px-5 text-sm font-medium text-[#fafafa] transition-colors hover:bg-[#252528]"
+            >
+              {t.hero.ctaPrimary}
+            </button>
           </div>
 
-          <div className="grid items-center gap-10 lg:grid-cols-12">
-            <div className="lg:col-span-7">
-              <h1 className="rb-heading text-4xl font-medium text-white sm:text-5xl lg:text-[56px]">
-                {t.hero.titleStart}
-                <GradientText
-                  colors={preset.gradientText}
-                  animationSpeed={5}
-                  className="font-semibold"
-                >
-                  {t.hero.titleAccent}
-                </GradientText>
-                {t.hero.titleEnd}
-              </h1>
+          {/* Single understated real live D1 audience line (like lh-audience) */}
+          <div className="mt-6 inline-flex items-center gap-2 text-[13px] text-[#f8f8f8]/50">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+            <span>
+              <strong className="font-medium text-[#fafafa]">{apps.length}</strong>{' '}
+              {lang === 'tr' ? 'aktif kapalı test' : 'active closed tests'}
+              {' · '}
+              <strong className="font-medium text-[#fafafa]">{realTesters}</strong>{' '}
+              {lang === 'tr' ? 'kayıtlı deneyici' : 'opted-in testers'}
+            </span>
+          </div>
+        </header>
 
-              <p className="mt-5 max-w-xl text-base leading-relaxed text-[#b4b4bc] sm:text-lg">
-                {t.hero.subtitle}
-              </p>
+        {/* Full-width React Bits framed WebGL stage underneath (no AI stat boxes) */}
+        <div className="relative mt-12 overflow-hidden rounded-[22px] border border-white/[0.08] bg-[#111113] shadow-[0_24px_80px_-24px_rgba(0,0,0,0.85)]">
+          <div className="relative h-[320px] w-full sm:h-[380px]">
+            <GradientWaves
+              backgroundColor="#0b0b0c"
+              horizonColor={preset.horizonColor}
+              waveColor={preset.waveColor}
+              crestColor={preset.crestColor}
+              tilt={40}
+              amplitude={1.35}
+              swell={14}
+              speed={0.42}
+              fogDepth={1.35}
+              brightness={0.95}
+              mouseInteraction={true}
+              swellOnClick={true}
+            />
 
-              <div className="mt-8 flex flex-wrap items-center gap-3.5">
-                <StarBorder
-                  as="button"
-                  type="button"
-                  onClick={onOpenSubmit}
-                  color={preset.starColor}
-                  trailColor={preset.waveColor}
-                  backgroundColor="#151517"
-                  textColor="#fafafa"
-                  borderColor="rgba(255,255,255,0.12)"
-                  duration={4}
-                  radius={14}
-                  className="px-5 py-3 text-sm font-semibold"
-                >
-                  <span className="inline-flex items-center gap-2">
-                    {t.hero.ctaPrimary}
-                    <ArrowRight className="h-4 w-4" />
-                  </span>
-                </StarBorder>
+            {/* Soft top/bottom vignette for legibility */}
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0b0b0c]/90 via-transparent to-[#0b0b0c]/30" />
 
+            {/* Top-left subtle preset switcher (exact React Bits Hero style) */}
+            <div className="absolute left-4 top-4 z-10 inline-flex items-center gap-1 rounded-[10px] border border-white/[0.09] bg-[#151517]/80 p-1 backdrop-blur-md">
+              {(Object.keys(WAVE_PRESETS) as WavePresetKey[]).map((key) => (
                 <button
+                  key={key}
                   type="button"
-                  onClick={onScrollToApps}
-                  className="inline-flex items-center gap-2 rounded-[14px] border border-white/[0.12] bg-white/[0.06] px-5 py-3 text-sm font-medium text-white backdrop-blur-md transition-all hover:bg-white/[0.12]"
+                  onClick={() => setPresetKey(key)}
+                  className={`rounded-[7px] px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                    presetKey === key
+                      ? 'bg-white/[0.12] text-white'
+                      : 'text-[#a4a4ab] hover:text-white'
+                  }`}
                 >
-                  {t.hero.ctaSecondary}
+                  {WAVE_PRESETS[key].label}
                 </button>
-              </div>
-
-              <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2.5 text-xs font-medium text-[#b4b4bc] sm:text-sm">
-                {t.hero.trustItems.map((item) => (
-                  <li key={item} className="flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
+              ))}
             </div>
 
-            {/* Right-side React Bits frosted telemetry window */}
-            <div className="lg:col-span-5">
-              <div className="rb-glass rounded-2xl p-5 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.85)]">
-                {/* macOS/React Bits style window header */}
-                <div className="mb-4 flex items-center justify-between border-b border-white/[0.07] pb-3.5">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-400/30 bg-emerald-400/15 text-sm font-bold text-emerald-300">
-                      KU
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-semibold text-white">Kelime Ustası</span>
-                        <span className="rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
-                          14 / 12 ✓
-                        </span>
-                      </div>
-                      <p className="font-mono text-[11px] text-[#a4a4ab]">
-                        com.alistudio.kelimeustasi
+            {/* Bottom bar: real live D1 queue strip (quiet, editorial, factual) */}
+            {featuredApps.length > 0 && (
+              <div className="absolute inset-x-4 bottom-4 z-10 grid gap-2 sm:grid-cols-3">
+                {featuredApps.map((app) => (
+                  <button
+                    key={app.id}
+                    type="button"
+                    onClick={onScrollToApps}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#151517]/85 px-3.5 py-2.5 text-left backdrop-blur-md transition-colors hover:border-white/[0.16] hover:bg-[#1b1b1e]/90"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-medium text-[#fafafa]">{app.name}</p>
+                      <p className="truncate font-mono text-[11px] text-[#a4a4ab]">
+                        {app.packageId}
                       </p>
                     </div>
-                  </div>
-                  <ShieldCheck className="h-5 w-5 text-emerald-400" />
-                </div>
-
-                {/* 14-day grid */}
-                <div>
-                  <div className="mb-2 flex items-center justify-between text-xs">
-                    <span className="text-[#a4a4ab]">
-                      {lang === 'tr' ? '14 Günlük Kapalı Test Serisi' : '14-Day Closed Test Streak'}
+                    <span className="shrink-0 rounded-md border border-white/[0.08] bg-[#0b0b0c]/80 px-2 py-1 font-mono text-[11px] text-zinc-200">
+                      {app.testersCount}/{app.targetTesters}
                     </span>
-                    <span className="font-mono font-semibold text-emerald-300">11 / 14</span>
-                  </div>
-                  <div className="grid grid-cols-14 gap-1">
-                    {Array.from({ length: 14 }).map((_, idx) => (
-                      <div
-                        key={idx}
-                        className={`h-6 rounded-md transition-all ${
-                          idx < 11
-                            ? 'bg-emerald-400/90 shadow-[0_0_12px_rgba(52,211,153,0.35)]'
-                            : idx === 11
-                              ? 'border border-dashed border-emerald-400/70 bg-emerald-400/15'
-                              : 'bg-white/[0.06]'
-                        }`}
-                      />
-                    ))}
-                  </div>
-                </div>
-
-                {/* Live metrics */}
-                <div className="mt-4 grid grid-cols-2 gap-2.5">
-                  <div className="rounded-xl border border-white/[0.06] bg-[#0b0b0c]/75 p-3">
-                    <div className="flex items-center gap-1.5 text-[11px] text-[#a4a4ab]">
-                      <Users className="h-3.5 w-3.5 text-emerald-400" />
-                      <span>{t.stats.activeApps}</span>
-                    </div>
-                    <p className="mt-1 font-mono text-xl font-semibold text-white">{totalApps}</p>
-                  </div>
-                  <div className="rounded-xl border border-white/[0.06] bg-[#0b0b0c]/75 p-3">
-                    <div className="flex items-center gap-1.5 text-[11px] text-[#a4a4ab]">
-                      <CalendarCheck2 className="h-3.5 w-3.5 text-sky-400" />
-                      <span>{t.stats.activeTesters}</span>
-                    </div>
-                    <p className="mt-1 font-mono text-xl font-semibold text-white">{totalTesters}+</p>
-                  </div>
-                  <div className="rounded-xl border border-white/[0.06] bg-[#0b0b0c]/75 p-3">
-                    <div className="flex items-center gap-1.5 text-[11px] text-[#a4a4ab]">
-                      <ShieldCheck className="h-3.5 w-3.5 text-violet-400" />
-                      <span>{t.stats.streaksCompleted}</span>
-                    </div>
-                    <p className="mt-1 font-mono text-xl font-semibold text-white">128</p>
-                  </div>
-                  <div className="rounded-xl border border-white/[0.06] bg-[#0b0b0c]/75 p-3">
-                    <div className="flex items-center gap-1.5 text-[11px] text-[#a4a4ab]">
-                      <Zap className="h-3.5 w-3.5 text-amber-400" />
-                      <span>{t.stats.avgDaysTo12}</span>
-                    </div>
-                    <p className="mt-1 font-mono text-xl font-semibold text-white">
-                      {lang === 'tr' ? '~2.4g' : '~2.4d'}
-                    </p>
-                  </div>
-                </div>
+                  </button>
+                ))}
               </div>
-            </div>
+            )}
           </div>
         </div>
       </div>
