@@ -65,21 +65,21 @@ export function AuthModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl">
-        <div className="flex items-start justify-between border-b border-slate-200 px-6 py-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md">
+      <div className="w-full max-w-md overflow-hidden rounded-2xl border border-white/[0.1] bg-[#151517] shadow-[0_24px_80px_rgba(0,0,0,0.85)]">
+        <div className="flex items-start justify-between border-b border-white/[0.08] px-6 py-4">
           <div>
-            <h2 className="text-lg font-extrabold text-slate-900">
+            <h2 className="text-lg font-semibold tracking-tight text-white">
               {mode === 'login' ? t.auth.loginTitle : t.auth.registerTitle}
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
+            <p className="mt-0.5 text-xs text-[#a4a4ab]">
               {mode === 'login' ? t.auth.loginSubtitle : t.auth.registerSubtitle}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            className="rounded-lg p-1.5 text-[#a4a4ab] hover:bg-white/[0.08] hover:text-white"
             aria-label="Close"
           >
             <X className="h-5 w-5" />
@@ -87,17 +87,17 @@ export function AuthModal({
         </div>
 
         <div className="p-6">
-          <div className="mb-5 grid grid-cols-2 rounded-xl bg-slate-100 p-1">
+          <div className="mb-5 grid grid-cols-2 rounded-xl border border-white/[0.07] bg-[#0b0b0c] p-1">
             <button
               type="button"
               onClick={() => {
                 setMode('register');
                 setError('');
               }}
-              className={`rounded-lg py-2 text-xs font-bold transition-all ${
+              className={`rounded-lg py-2 text-xs font-semibold transition-all ${
                 mode === 'register'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white/[0.12] text-white'
+                  : 'text-[#a4a4ab] hover:text-white'
               }`}
             >
               {t.auth.registerTab}
@@ -108,10 +108,10 @@ export function AuthModal({
                 setMode('login');
                 setError('');
               }}
-              className={`rounded-lg py-2 text-xs font-bold transition-all ${
+              className={`rounded-lg py-2 text-xs font-semibold transition-all ${
                 mode === 'login'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white/[0.12] text-white'
+                  : 'text-[#a4a4ab] hover:text-white'
               }`}
             >
               {t.auth.loginTab}
@@ -119,15 +119,15 @@ export function AuthModal({
           </div>
 
           {mode === 'register' && (
-            <div className="mb-4 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-semibold text-amber-900">
-              <Sparkles className="h-4 w-4 shrink-0 text-amber-500" />
+            <div className="mb-4 flex items-center gap-2 rounded-xl border border-amber-400/25 bg-amber-400/10 px-3.5 py-2.5 text-xs font-medium text-amber-200">
+              <Sparkles className="h-4 w-4 shrink-0 text-amber-400" />
               <span>{t.auth.welcomeBonus}</span>
             </div>
           )}
 
           {error && (
-            <div className="mb-4 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+            <div className="mb-4 flex items-start gap-2 rounded-xl border border-rose-400/30 bg-rose-500/10 px-3.5 py-2.5 text-xs font-medium text-rose-200">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
               <span>{error}</span>
             </div>
           )}
@@ -135,11 +135,11 @@ export function AuthModal({
           <form onSubmit={handleSubmit} className="space-y-3.5">
             {mode === 'register' && (
               <div>
-                <label className="mb-1 block text-xs font-bold text-slate-700">
+                <label className="mb-1.5 block text-xs font-medium text-zinc-300">
                   {t.auth.nameLabel}
                 </label>
                 <div className="relative">
-                  <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
                   <input
                     type="text"
                     required
@@ -148,35 +148,35 @@ export function AuthModal({
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder={t.auth.namePlaceholder}
-                    className="w-full rounded-xl border border-slate-200 py-2.5 pl-9 pr-3.5 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none"
+                    className="w-full rounded-xl border border-white/[0.1] bg-[#0b0b0c] py-2.5 pl-9 pr-3.5 text-sm text-white placeholder:text-zinc-600 focus:border-emerald-400/60 focus:outline-none"
                   />
                 </div>
               </div>
             )}
 
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-700">
+              <label className="mb-1.5 block text-xs font-medium text-zinc-300">
                 {t.auth.emailLabel}
               </label>
               <div className="relative">
-                <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
                 <input
                   type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="dev@example.com"
-                  className="w-full rounded-xl border border-slate-200 py-2.5 pl-9 pr-3.5 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none"
+                  className="w-full rounded-xl border border-white/[0.1] bg-[#0b0b0c] py-2.5 pl-9 pr-3.5 text-sm text-white placeholder:text-zinc-600 focus:border-emerald-400/60 focus:outline-none"
                 />
               </div>
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-700">
+              <label className="mb-1.5 block text-xs font-medium text-zinc-300">
                 {t.auth.passwordLabel}
               </label>
               <div className="relative">
-                <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
                 <input
                   type="password"
                   required
@@ -184,7 +184,7 @@ export function AuthModal({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full rounded-xl border border-slate-200 py-2.5 pl-9 pr-3.5 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none"
+                  className="w-full rounded-xl border border-white/[0.1] bg-[#0b0b0c] py-2.5 pl-9 pr-3.5 text-sm text-white placeholder:text-zinc-600 focus:border-emerald-400/60 focus:outline-none"
                 />
               </div>
             </div>
@@ -192,7 +192,7 @@ export function AuthModal({
             <button
               type="submit"
               disabled={loading}
-              className="mt-2 w-full rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white shadow-xs transition-all hover:bg-emerald-700 disabled:opacity-60"
+              className="mt-2 w-full rounded-xl bg-white px-4 py-3 text-sm font-semibold text-[#0b0b0c] transition-all hover:bg-emerald-300 disabled:opacity-60"
             >
               {loading
                 ? t.auth.submitting

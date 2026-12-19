@@ -30,6 +30,8 @@ import { SubmitAppModal } from './components/SubmitAppModal';
 import { AuthModal } from './components/AuthModal';
 import { DashboardView } from './components/DashboardView';
 import { GuideView } from './components/GuideView';
+import ClickSpark from './components/reactbits/ClickSpark';
+import SpotlightCard from './components/reactbits/SpotlightCard';
 
 type StatusFilter = 'all' | 'needs' | 'reached';
 const ALL_CATEGORIES: AppCategory[] = [
@@ -40,6 +42,8 @@ const ALL_CATEGORIES: AppCategory[] = [
   'lifestyle',
   'finance',
 ];
+
+const STEP_GLOWS = ['#34d399', '#38bdf8', '#a78bfa'];
 
 export function App() {
   const [lang, setLang] = useState<Language>(loadInitialLanguage);
@@ -78,7 +82,6 @@ export function App() {
       setUser(meRes.user);
       setMemberships(meRes.memberships);
     } catch {
-      // Fallback only if running pure Vite dev server without Wrangler Worker
       setApps(SEED_APPS);
     } finally {
       setLoadingApps(false);
@@ -230,217 +233,236 @@ export function App() {
   const testingCount = Object.keys(memberships).length;
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
-      <Navbar
-        t={t}
-        lang={lang}
-        activeTab={activeTab}
-        user={user}
-        testingCount={testingCount}
-        onSelectTab={setActiveTab}
-        onToggleLang={handleToggleLang}
-        onOpenSubmit={handleOpenSubmit}
-        onOpenAuth={() => setIsAuthOpen(true)}
-        onLogout={() => void handleLogout()}
-      />
+    <ClickSpark
+      sparkColor={['#34d399', '#a78bfa', '#ffffff']}
+      sparkSize={9}
+      sparkRadius={18}
+      sparkCount={8}
+      duration={380}
+      className="min-h-screen"
+    >
+      <div className="flex min-h-screen flex-col bg-[#0b0b0c] text-[#fafafa]">
+        <Navbar
+          t={t}
+          lang={lang}
+          activeTab={activeTab}
+          user={user}
+          testingCount={testingCount}
+          onSelectTab={setActiveTab}
+          onToggleLang={handleToggleLang}
+          onOpenSubmit={handleOpenSubmit}
+          onOpenAuth={() => setIsAuthOpen(true)}
+          onLogout={() => void handleLogout()}
+        />
 
-      <main className="flex-1">
-        {activeTab === 'apps' && (
-          <>
-            <HeroSection
-              t={t}
-              lang={lang}
-              totalApps={apps.length}
-              totalTesters={totalTesters}
-              onOpenSubmit={handleOpenSubmit}
-              onScrollToApps={() =>
-                marketplaceRef.current?.scrollIntoView({ behavior: 'smooth' })
-              }
-            />
+        <main className="flex-1">
+          {activeTab === 'apps' && (
+            <>
+              <HeroSection
+                t={t}
+                lang={lang}
+                totalApps={apps.length}
+                totalTesters={totalTesters}
+                onOpenSubmit={handleOpenSubmit}
+                onScrollToApps={() =>
+                  marketplaceRef.current?.scrollIntoView({ behavior: 'smooth' })
+                }
+              />
 
-            {/* How It Works */}
-            <section className="border-b border-slate-200 bg-white">
-              <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
-                <div className="max-w-2xl">
-                  <h2 className="text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
+              {/* How It Works — React Bits Bento Spotlight Row */}
+              <section className="mx-auto max-w-[1276px] px-4 py-12 sm:px-6">
+                <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+                  <h2 className="rb-heading max-w-xl text-3xl font-medium text-white sm:text-4xl">
                     {t.howItWorks.title}
                   </h2>
-                  <p className="mt-1.5 text-sm text-slate-600">{t.howItWorks.subtitle}</p>
+                  <p className="max-w-md text-sm leading-relaxed text-[#a4a4ab]">
+                    {t.howItWorks.subtitle}
+                  </p>
                 </div>
 
-                <div className="mt-7 grid gap-4 md:grid-cols-3">
-                  {t.howItWorks.steps.map((item) => (
-                    <div
+                <div className="grid gap-4 md:grid-cols-3">
+                  {t.howItWorks.steps.map((item, idx) => (
+                    <SpotlightCard
                       key={item.step}
-                      className="rounded-2xl border border-slate-200 bg-slate-50/70 p-5"
+                      theme="dark"
+                      spotlightColor={STEP_GLOWS[idx] ?? '#34d399'}
+                      intensity={0.15}
+                      className="!rounded-2xl !p-6"
                     >
-                      <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 font-mono text-xs font-bold text-emerald-400">
+                      <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/[0.05] font-mono text-xs font-semibold text-emerald-300">
                         {item.step}
                       </span>
-                      <h3 className="mt-3.5 text-base font-bold text-slate-900">{item.title}</h3>
-                      <p className="mt-1.5 text-sm leading-relaxed text-slate-600">{item.desc}</p>
-                    </div>
+                      <h3 className="mt-4 text-base font-semibold text-white">{item.title}</h3>
+                      <p className="mt-2 text-sm leading-relaxed text-[#a4a4ab]">{item.desc}</p>
+                    </SpotlightCard>
                   ))}
                 </div>
-              </div>
-            </section>
+              </section>
 
-            {/* App Exchange Marketplace */}
-            <section ref={marketplaceRef} className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
-              <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
-                <div>
-                  <h2 className="text-2xl font-extrabold tracking-tight text-slate-900">
-                    {t.marketplace.title}
-                  </h2>
-                  <p className="mt-1 text-sm text-slate-600">{t.marketplace.subtitle}</p>
-                </div>
+              {/* App Exchange Marketplace */}
+              <section
+                ref={marketplaceRef}
+                className="mx-auto max-w-[1276px] border-t border-white/[0.07] px-4 py-14 sm:px-6"
+              >
+                <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+                  <div>
+                    <h2 className="rb-heading text-3xl font-medium text-white sm:text-4xl">
+                      {t.marketplace.title}
+                    </h2>
+                    <p className="mt-2 text-sm text-[#a4a4ab]">{t.marketplace.subtitle}</p>
+                  </div>
 
-                {/* Status Filter Pills */}
-                <div className="inline-flex self-start rounded-xl border border-slate-200 bg-white p-1">
-                  {(
-                    [
-                      ['all', t.marketplace.filterAll],
-                      ['needs', t.marketplace.filterNeedsTesters],
-                      ['reached', t.marketplace.filterReached],
-                    ] as const
-                  ).map(([value, label]) => (
-                    <button
-                      key={value}
-                      type="button"
-                      onClick={() => setStatusFilter(value)}
-                      className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
-                        statusFilter === value
-                          ? 'bg-slate-900 text-white'
-                          : 'text-slate-600 hover:text-slate-900'
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Search & Category Bar */}
-              <div className="mt-5 flex flex-col gap-3 sm:flex-row">
-                <div className="relative flex-1">
-                  <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                  <input
-                    type="search"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder={t.marketplace.searchPlaceholder}
-                    className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-900 shadow-2xs placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none"
-                  />
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <SlidersHorizontal className="h-4 w-4 text-slate-400" />
-                  <select
-                    value={categoryFilter}
-                    onChange={(e) => setCategoryFilter(e.target.value as 'all' | AppCategory)}
-                    className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 shadow-2xs focus:border-emerald-500 focus:outline-none"
-                  >
-                    <option value="all">{t.marketplace.allCategories}</option>
-                    {ALL_CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {t.categories[cat]}
-                      </option>
+                  {/* Status Filter Pills */}
+                  <div className="inline-flex self-start rounded-full border border-white/[0.09] bg-[#151517] p-1">
+                    {(
+                      [
+                        ['all', t.marketplace.filterAll],
+                        ['needs', t.marketplace.filterNeedsTesters],
+                        ['reached', t.marketplace.filterReached],
+                      ] as const
+                    ).map(([value, label]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        onClick={() => setStatusFilter(value)}
+                        className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                          statusFilter === value
+                            ? 'bg-white text-[#0b0b0c]'
+                            : 'text-[#a4a4ab] hover:text-white'
+                        }`}
+                      >
+                        {label}
+                      </button>
                     ))}
-                  </select>
+                  </div>
                 </div>
-              </div>
 
-              {/* Cards Grid */}
-              {loadingApps ? (
-                <div className="mt-8 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-                  {Array.from({ length: 3 }).map((_, idx) => (
-                    <div
-                      key={idx}
-                      className="h-72 animate-pulse rounded-2xl border border-slate-200 bg-white p-5"
+                {/* Search & Category Bar */}
+                <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+                  <div className="relative flex-1">
+                    <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+                    <input
+                      type="search"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder={t.marketplace.searchPlaceholder}
+                      className="w-full rounded-xl border border-white/[0.09] bg-[#151517] py-2.5 pl-10 pr-4 text-sm text-white placeholder:text-zinc-500 focus:border-emerald-400/50 focus:outline-none"
                     />
-                  ))}
-                </div>
-              ) : filteredApps.length === 0 ? (
-                <div className="mt-8 rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center text-sm text-slate-500">
-                  {t.marketplace.emptyState}
-                </div>
-              ) : (
-                <div className="mt-6 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-                  {filteredApps.map((app) => (
-                    <AppCard
-                      key={app.id}
-                      app={app}
-                      t={t}
-                      lang={lang}
-                      membership={memberships[app.id]}
-                      todayKey={todayKey}
-                      onJoinTest={(id) => void handleJoinTest(id)}
-                      onCheckin={(id) => void handleCheckin(id)}
-                      onAddFeedback={(id, text, device) => void handleAddFeedback(id, text, device)}
-                    />
-                  ))}
-                </div>
-              )}
-            </section>
-          </>
-        )}
+                  </div>
 
-        {activeTab === 'dashboard' && (
-          <DashboardView
+                  <div className="flex items-center gap-2">
+                    <SlidersHorizontal className="h-4 w-4 text-zinc-500" />
+                    <select
+                      value={categoryFilter}
+                      onChange={(e) => setCategoryFilter(e.target.value as 'all' | AppCategory)}
+                      className="rounded-xl border border-white/[0.09] bg-[#151517] px-3.5 py-2.5 text-sm font-medium text-zinc-200 focus:border-emerald-400/50 focus:outline-none"
+                    >
+                      <option value="all" className="bg-[#151517]">
+                        {t.marketplace.allCategories}
+                      </option>
+                      {ALL_CATEGORIES.map((cat) => (
+                        <option key={cat} value={cat} className="bg-[#151517]">
+                          {t.categories[cat]}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {/* Cards Grid */}
+                {loadingApps ? (
+                  <div className="mt-8 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+                    {Array.from({ length: 3 }).map((_, idx) => (
+                      <div
+                        key={idx}
+                        className="h-72 animate-pulse rounded-2xl border border-white/[0.07] bg-[#151517] p-5"
+                      />
+                    ))}
+                  </div>
+                ) : filteredApps.length === 0 ? (
+                  <div className="mt-8 rounded-2xl border border-dashed border-white/[0.12] bg-[#151517]/50 p-12 text-center text-sm text-[#a4a4ab]">
+                    {t.marketplace.emptyState}
+                  </div>
+                ) : (
+                  <div className="mt-6 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+                    {filteredApps.map((app) => (
+                      <AppCard
+                        key={app.id}
+                        app={app}
+                        t={t}
+                        lang={lang}
+                        membership={memberships[app.id]}
+                        todayKey={todayKey}
+                        onJoinTest={(id) => void handleJoinTest(id)}
+                        onCheckin={(id) => void handleCheckin(id)}
+                        onAddFeedback={(id, text, device) => void handleAddFeedback(id, text, device)}
+                      />
+                    ))}
+                  </div>
+                )}
+              </section>
+            </>
+          )}
+
+          {activeTab === 'dashboard' && (
+            <DashboardView
+              t={t}
+              apps={apps}
+              user={user}
+              memberships={memberships}
+              todayKey={todayKey}
+              onCheckin={(id) => void handleCheckin(id)}
+              onSaveName={handleSaveName}
+              onBrowseApps={() => setActiveTab('apps')}
+              onOpenSubmit={handleOpenSubmit}
+              onOpenAuth={() => setIsAuthOpen(true)}
+            />
+          )}
+
+          {activeTab === 'guide' && (
+            <GuideView t={t} onOpenSubmit={handleOpenSubmit} />
+          )}
+        </main>
+
+        <footer className="border-t border-white/[0.07] bg-[#0b0b0c]">
+          <div className="mx-auto flex max-w-[1276px] flex-col justify-between gap-4 px-4 py-8 text-xs text-[#8e8e98] sm:flex-row sm:items-center sm:px-6">
+            <div>
+              <p className="font-semibold text-zinc-200">Play12 — {t.brandTagline}</p>
+              <p className="mt-1">{t.footer.desc}</p>
+              <p className="mt-1 text-[11px] text-zinc-500">{t.footer.disclaimer}</p>
+            </div>
+            <div className="shrink-0 text-right font-mono text-[11px] text-zinc-400">
+              {t.footer.builtFor} · React Bits UI
+            </div>
+          </div>
+        </footer>
+
+        {isSubmitOpen && (
+          <SubmitAppModal
             t={t}
-            apps={apps}
-            user={user}
-            memberships={memberships}
-            todayKey={todayKey}
-            onCheckin={(id) => void handleCheckin(id)}
-            onSaveName={handleSaveName}
-            onBrowseApps={() => setActiveTab('apps')}
-            onOpenSubmit={handleOpenSubmit}
-            onOpenAuth={() => setIsAuthOpen(true)}
+            defaultDeveloperName={user?.name ?? 'Indie Dev'}
+            onClose={() => setIsSubmitOpen(false)}
+            onSubmit={(input) => void handleSubmitApp(input)}
           />
         )}
 
-        {activeTab === 'guide' && (
-          <GuideView t={t} onOpenSubmit={handleOpenSubmit} />
+        {isAuthOpen && (
+          <AuthModal
+            t={t}
+            onClose={() => setIsAuthOpen(false)}
+            onLogin={handleLogin}
+            onRegister={handleRegister}
+          />
         )}
-      </main>
 
-      <footer className="border-t border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-col justify-between gap-4 px-4 py-8 text-xs text-slate-500 sm:flex-row sm:items-center sm:px-6">
-          <div>
-            <p className="font-bold text-slate-800">Play12 — {t.brandTagline}</p>
-            <p className="mt-1">{t.footer.desc}</p>
-            <p className="mt-1 text-[11px] text-slate-400">{t.footer.disclaimer}</p>
+        {toast && (
+          <div className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-xl border border-emerald-400/25 bg-[#151517]/95 px-4 py-3 text-xs font-semibold text-white shadow-2xl backdrop-blur-md">
+            <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+            <span>{toast}</span>
           </div>
-          <div className="shrink-0 text-right font-medium text-slate-500">{t.footer.builtFor}</div>
-        </div>
-      </footer>
-
-      {isSubmitOpen && (
-        <SubmitAppModal
-          t={t}
-          defaultDeveloperName={user?.name ?? 'Indie Dev'}
-          onClose={() => setIsSubmitOpen(false)}
-          onSubmit={(input) => void handleSubmitApp(input)}
-        />
-      )}
-
-      {isAuthOpen && (
-        <AuthModal
-          t={t}
-          onClose={() => setIsAuthOpen(false)}
-          onLogin={handleLogin}
-          onRegister={handleRegister}
-        />
-      )}
-
-      {toast && (
-        <div className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-xs font-bold text-white shadow-xl ring-1 ring-emerald-400/30">
-          <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-          <span>{toast}</span>
-        </div>
-      )}
-    </div>
+        )}
+      </div>
+    </ClickSpark>
   );
 }
 
