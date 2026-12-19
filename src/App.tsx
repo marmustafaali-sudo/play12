@@ -1,20 +1,33 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Search, SlidersHorizontal, CheckCircle2 } from 'lucide-react';
 import { translations } from './i18n';
+import { SEED_APPS } from './data/seedApps';
+import { getTodayUtcKey, loadInitialLanguage, saveLanguage } from './lib/storage';
 import {
-  getTodayKey,
-  loadApps,
-  loadInitialLanguage,
-  loadProfile,
-  saveApps,
-  saveLanguage,
-  saveProfile,
-} from './lib/storage';
-import type { AppCategory, Language, NewAppInput, TestApp, UserProfile } from './types';
+  checkinAppTest,
+  fetchApps,
+  fetchMe,
+  joinAppTest,
+  loginAccount,
+  logoutAccount,
+  postAppFeedback,
+  registerAccount,
+  submitNewApp,
+  updateProfileName,
+} from './lib/api';
+import type {
+  AppCategory,
+  AuthUser,
+  Language,
+  NewAppInput,
+  TestApp,
+  TesterMembership,
+} from './types';
 import { Navbar, type ActiveTab } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
 import { AppCard } from './components/AppCard';
 import { SubmitAppModal } from './components/SubmitAppModal';
+import { AuthModal } from './components/AuthModal';
 import { DashboardView } from './components/DashboardView';
 import { GuideView } from './components/GuideView';
 
@@ -31,16 +44,19 @@ const ALL_CATEGORIES: AppCategory[] = [
 export function App() {
   const [lang, setLang] = useState<Language>(loadInitialLanguage);
   const [activeTab, setActiveTab] = useState<ActiveTab>('apps');
-  const [apps, setApps] = useState<TestApp[]>(loadApps);
-  const [profile, setProfile] = useState<UserProfile>(loadProfile);
+  const [apps, setApps] = useState<TestApp[]>([]);
+  const [loadingApps, setLoadingApps] = useState(true);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [memberships, setMemberships] = useState<Record<string, TesterMembership>>({});
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<'all' | AppCategory>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [isSubmitOpen, setIsSubmitOpen] = useState(false);
+  const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   const marketplaceRef = useRef<HTMLElement | null>(null);
-  const todayKey = getTodayKey();
+  const todayKey = getTodayUtcKey();
   const t = translations[lang];
 
   useEffect(() => {
@@ -48,142 +64,145 @@ export function App() {
     document.documentElement.lang = lang;
   }, [lang]);
 
-  useEffect(() => {
-    saveApps(apps);
-  }, [apps]);
-
-  useEffect(() => {
-    saveProfile(profile);
-  }, [profile]);
-
-  const showToast = (message: string) => {
+  const showToast = useCallback((message: string) => {
     setToast(message);
     window.setTimeout(() => {
       setToast((curr) => (curr === message ? null : curr));
     }, 3400);
+  }, []);
+
+  const refreshData = useCallback(async () => {
+    try {
+      const [appsRes, meRes] = await Promise.all([fetchApps(), fetchMe()]);
+      setApps(appsRes.apps);
+      setUser(meRes.user);
+      setMemberships(meRes.memberships);
+    } catch {
+      // Fallback only if running pure Vite dev server without Wrangler Worker
+      setApps(SEED_APPS);
+    } finally {
+      setLoadingApps(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshData();
+  }, [refreshData]);
+
+  const requireAuth = (): boolean => {
+    if (!user) {
+      setIsAuthOpen(true);
+      showToast(t.auth.signInRequired);
+      return false;
+    }
+    return true;
   };
 
   const handleToggleLang = () => {
     setLang((prev) => (prev === 'tr' ? 'en' : 'tr'));
   };
 
-  const handleJoinTest = (appId: string) => {
-    const target = apps.find((a) => a.id === appId);
-    if (!target || profile.memberships[appId]) return;
-
-    setApps((prev) =>
-      prev.map((app) =>
-        app.id === appId ? { ...app, testersCount: app.testersCount + 1 } : app
-      )
-    );
-
-    setProfile((prev) => ({
-      ...prev,
-      karma: prev.karma + target.karmaReward,
-      memberships: {
-        ...prev.memberships,
-        [appId]: {
-          appId,
-          joinedAt: todayKey,
-          daysCompleted: 1,
-          checkinDates: [todayKey],
-        },
-      },
-    }));
-
-    showToast(t.toast.joinedApp(target.name));
+  const handleLogin = async (email: string, password: string) => {
+    const res = await loginAccount({ email, password });
+    setUser(res.user);
+    setMemberships(res.memberships);
+    const appsRes = await fetchApps();
+    setApps(appsRes.apps);
+    showToast(t.auth.signedInAs(res.user.name));
   };
 
-  const handleCheckin = (appId: string) => {
+  const handleRegister = async (name: string, email: string, password: string) => {
+    const res = await registerAccount({ name, email, password });
+    setUser(res.user);
+    setMemberships(res.memberships);
+    const appsRes = await fetchApps();
+    setApps(appsRes.apps);
+    showToast(t.auth.signedInAs(res.user.name));
+  };
+
+  const handleLogout = async () => {
+    await logoutAccount();
+    setUser(null);
+    setMemberships({});
+    setApps((prev) => prev.map((a) => ({ ...a, isOwn: false })));
+    showToast(t.auth.signedOut);
+  };
+
+  const handleOpenSubmit = () => {
+    if (!requireAuth()) return;
+    setIsSubmitOpen(true);
+  };
+
+  const handleJoinTest = async (appId: string) => {
+    if (!requireAuth()) return;
     const target = apps.find((a) => a.id === appId);
-    const current = profile.memberships[appId];
+    if (!target || memberships[appId]) return;
+
+    try {
+      const res = await joinAppTest(appId);
+      setUser((prev) => (prev ? { ...prev, karma: res.karma } : prev));
+      setMemberships((prev) => ({ ...prev, [appId]: res.membership }));
+      setApps((prev) =>
+        prev.map((app) =>
+          app.id === appId ? { ...app, testersCount: res.testersCount } : app
+        )
+      );
+      showToast(t.toast.joinedApp(target.name));
+    } catch {
+      showToast(t.auth.errors.generic);
+    }
+  };
+
+  const handleCheckin = async (appId: string) => {
+    if (!requireAuth()) return;
+    const target = apps.find((a) => a.id === appId);
+    const current = memberships[appId];
     if (!target || !current || current.checkinDates.includes(todayKey)) return;
 
-    setProfile((prev) => ({
-      ...prev,
-      karma: prev.karma + 5,
-      memberships: {
-        ...prev.memberships,
-        [appId]: {
-          ...current,
-          daysCompleted: Math.min(14, current.daysCompleted + 1),
-          checkinDates: [...current.checkinDates, todayKey],
-        },
-      },
-    }));
-
-    showToast(t.toast.checkedIn(target.name));
+    try {
+      const res = await checkinAppTest(appId);
+      setUser((prev) => (prev ? { ...prev, karma: res.karma } : prev));
+      setMemberships((prev) => ({ ...prev, [appId]: res.membership }));
+      showToast(t.toast.checkedIn(target.name));
+    } catch {
+      showToast(t.auth.errors.generic);
+    }
   };
 
-  const handleAddFeedback = (appId: string, text: string, device: string) => {
-    const handle =
-      '@' +
-      (profile.name
-        .toLowerCase()
-        .replace(/[^a-z0-9]/g, '')
-        .slice(0, 14) || 'indiedev');
-
-    setApps((prev) =>
-      prev.map((app) =>
-        app.id === appId
-          ? {
-              ...app,
-              feedbacks: [
-                {
-                  id: `fb-${Date.now()}`,
-                  author: handle,
-                  text,
-                  device,
-                  createdAt: todayKey,
-                },
-                ...app.feedbacks,
-              ],
-            }
-          : app
-      )
-    );
-    showToast(t.toast.feedbackAdded);
+  const handleAddFeedback = async (appId: string, text: string, device: string) => {
+    if (!requireAuth()) return;
+    try {
+      const res = await postAppFeedback(appId, text, device);
+      setApps((prev) =>
+        prev.map((app) =>
+          app.id === appId
+            ? { ...app, feedbacks: [res.feedback, ...app.feedbacks] }
+            : app
+        )
+      );
+      showToast(t.toast.feedbackAdded);
+    } catch {
+      showToast(t.auth.errors.generic);
+    }
   };
 
-  const handleSubmitApp = (input: NewAppInput) => {
-    const handle =
-      '@' +
-      (input.developerName
-        .toLowerCase()
-        .replace(/[^a-z0-9]/g, '')
-        .slice(0, 14) || 'indiedev');
-
-    const newApp: TestApp = {
-      id: `app-${Date.now()}`,
-      name: input.name,
-      packageId: input.packageId,
-      developerName: input.developerName,
-      developerHandle: handle,
-      category: input.category,
-      descriptionTr: input.descriptionTr,
-      descriptionEn: input.descriptionEn,
-      googleGroupUrl: input.googleGroupUrl,
-      playWebUrl: input.playWebUrl,
-      playAndroidUrl: input.playAndroidUrl,
-      accentColor: input.accentColor,
-      testersCount: 1,
-      targetTesters: 12,
-      currentDay: 1,
-      targetDays: 14,
-      karmaReward: 15,
-      createdAt: new Date().toISOString(),
-      isOwn: true,
-      feedbacks: [],
-    };
-
-    setApps((prev) => [newApp, ...prev]);
-    setIsSubmitOpen(false);
-    setActiveTab('apps');
-    showToast(t.toast.appSubmitted(newApp.name));
+  const handleSubmitApp = async (input: NewAppInput) => {
+    if (!requireAuth()) return;
+    try {
+      const res = await submitNewApp(input);
+      setApps((prev) => [res.app, ...prev]);
+      setIsSubmitOpen(false);
+      setActiveTab('apps');
+      showToast(t.toast.appSubmitted(res.app.name));
+    } catch {
+      showToast(t.auth.errors.generic);
+    }
   };
 
-  const handleUpdateName = (name: string) => {
-    setProfile((prev) => ({ ...prev, name }));
+  const handleSaveName = async (name: string) => {
+    const res = await updateProfileName(name);
+    setUser(res.user);
+    showToast(t.dashboard.nameSaved);
   };
 
   const filteredApps = useMemo(() => {
@@ -208,7 +227,7 @@ export function App() {
     [apps]
   );
 
-  const testingCount = Object.keys(profile.memberships).length;
+  const testingCount = Object.keys(memberships).length;
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
@@ -216,11 +235,13 @@ export function App() {
         t={t}
         lang={lang}
         activeTab={activeTab}
-        karma={profile.karma}
+        user={user}
         testingCount={testingCount}
         onSelectTab={setActiveTab}
         onToggleLang={handleToggleLang}
-        onOpenSubmit={() => setIsSubmitOpen(true)}
+        onOpenSubmit={handleOpenSubmit}
+        onOpenAuth={() => setIsAuthOpen(true)}
+        onLogout={() => void handleLogout()}
       />
 
       <main className="flex-1">
@@ -231,7 +252,7 @@ export function App() {
               lang={lang}
               totalApps={apps.length}
               totalTesters={totalTesters}
-              onOpenSubmit={() => setIsSubmitOpen(true)}
+              onOpenSubmit={handleOpenSubmit}
               onScrollToApps={() =>
                 marketplaceRef.current?.scrollIntoView({ behavior: 'smooth' })
               }
@@ -330,7 +351,16 @@ export function App() {
               </div>
 
               {/* Cards Grid */}
-              {filteredApps.length === 0 ? (
+              {loadingApps ? (
+                <div className="mt-8 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+                  {Array.from({ length: 3 }).map((_, idx) => (
+                    <div
+                      key={idx}
+                      className="h-72 animate-pulse rounded-2xl border border-slate-200 bg-white p-5"
+                    />
+                  ))}
+                </div>
+              ) : filteredApps.length === 0 ? (
                 <div className="mt-8 rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center text-sm text-slate-500">
                   {t.marketplace.emptyState}
                 </div>
@@ -342,11 +372,11 @@ export function App() {
                       app={app}
                       t={t}
                       lang={lang}
-                      membership={profile.memberships[app.id]}
+                      membership={memberships[app.id]}
                       todayKey={todayKey}
-                      onJoinTest={handleJoinTest}
-                      onCheckin={handleCheckin}
-                      onAddFeedback={handleAddFeedback}
+                      onJoinTest={(id) => void handleJoinTest(id)}
+                      onCheckin={(id) => void handleCheckin(id)}
+                      onAddFeedback={(id, text, device) => void handleAddFeedback(id, text, device)}
                     />
                   ))}
                 </div>
@@ -359,17 +389,19 @@ export function App() {
           <DashboardView
             t={t}
             apps={apps}
-            profile={profile}
+            user={user}
+            memberships={memberships}
             todayKey={todayKey}
-            onCheckin={handleCheckin}
-            onUpdateName={handleUpdateName}
+            onCheckin={(id) => void handleCheckin(id)}
+            onSaveName={handleSaveName}
             onBrowseApps={() => setActiveTab('apps')}
-            onOpenSubmit={() => setIsSubmitOpen(true)}
+            onOpenSubmit={handleOpenSubmit}
+            onOpenAuth={() => setIsAuthOpen(true)}
           />
         )}
 
         {activeTab === 'guide' && (
-          <GuideView t={t} onOpenSubmit={() => setIsSubmitOpen(true)} />
+          <GuideView t={t} onOpenSubmit={handleOpenSubmit} />
         )}
       </main>
 
@@ -387,9 +419,18 @@ export function App() {
       {isSubmitOpen && (
         <SubmitAppModal
           t={t}
-          defaultDeveloperName={profile.name}
+          defaultDeveloperName={user?.name ?? 'Indie Dev'}
           onClose={() => setIsSubmitOpen(false)}
-          onSubmit={handleSubmitApp}
+          onSubmit={(input) => void handleSubmitApp(input)}
+        />
+      )}
+
+      {isAuthOpen && (
+        <AuthModal
+          t={t}
+          onClose={() => setIsAuthOpen(false)}
+          onLogin={handleLogin}
+          onRegister={handleRegister}
         />
       )}
 

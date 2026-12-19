@@ -8,6 +8,35 @@ export interface Translations {
     guide: string;
     submitApp: string;
     karmaLabel: string;
+    signIn: string;
+    signOut: string;
+  };
+  auth: {
+    loginTitle: string;
+    loginSubtitle: string;
+    registerTitle: string;
+    registerSubtitle: string;
+    loginTab: string;
+    registerTab: string;
+    welcomeBonus: string;
+    nameLabel: string;
+    namePlaceholder: string;
+    emailLabel: string;
+    passwordLabel: string;
+    loginButton: string;
+    registerButton: string;
+    submitting: string;
+    signInRequired: string;
+    signedInAs: (name: string) => string;
+    signedOut: string;
+    errors: {
+      emailExists: string;
+      invalidCredentials: string;
+      passwordShort: string;
+      invalidEmail: string;
+      invalidName: string;
+      generic: string;
+    };
   };
   hero: {
     badge: string;
@@ -75,7 +104,12 @@ export interface Translations {
     browseAppsBtn: string;
     submitNewBtn: string;
     editProfileName: string;
-    demoBanner: string;
+    saveName: string;
+    nameSaved: string;
+    liveBanner: string;
+    signedOutTitle: string;
+    signedOutDesc: string;
+    loading: string;
   };
   submitModal: {
     title: string;
@@ -144,6 +178,35 @@ export const translations: Record<Language, Translations> = {
       guide: '14 Gün Rehberi',
       submitApp: 'Uygulama Ekle',
       karmaLabel: 'Karma',
+      signIn: 'Giriş Yap',
+      signOut: 'Çıkış',
+    },
+    auth: {
+      loginTitle: 'Play12 Hesabına Giriş Yap',
+      loginSubtitle: '14 günlük test serilerin ve karma puanın Cloudflare D1 üzerinde güvenle saklanır.',
+      registerTitle: 'Ücretsiz Geliştirici Hesabı Aç',
+      registerSubtitle: 'Topluluğa katıl, uygulamalarını yayınla ve 12 deneyici hedefini hızla tamamla.',
+      loginTab: 'Giriş Yap',
+      registerTab: 'Kayıt Ol',
+      welcomeBonus: 'Yeni hesap açtığında +30 başlangıç karması anında tanımlanır!',
+      nameLabel: 'Geliştirici / Stüdyo Adı',
+      namePlaceholder: 'Örn: Ali Studio',
+      emailLabel: 'E-posta Adresi',
+      passwordLabel: 'Şifre (en az 6 karakter)',
+      loginButton: 'Giriş Yap',
+      registerButton: 'Hesap Oluştur (+30 Karma)',
+      submitting: 'İşleniyor...',
+      signInRequired: 'Devam etmek için önce giriş yap veya ücretsiz hesap oluştur.',
+      signedInAs: (name: string) => `Hoş geldin, ${name}!`,
+      signedOut: 'Oturumun kapatıldı.',
+      errors: {
+        emailExists: 'Bu e-posta adresiyle zaten bir hesap var. Giriş yapmayı dene.',
+        invalidCredentials: 'E-posta veya şifre hatalı.',
+        passwordShort: 'Şifre en az 6 karakter olmalı.',
+        invalidEmail: 'Lütfen geçerli bir e-posta adresi gir.',
+        invalidName: 'Geliştirici adı en az 2 karakter olmalı.',
+        generic: 'Bir hata oluştu, lütfen tekrar dene.',
+      },
     },
     hero: {
       badge: 'Google Play Kapalı Test Kuralı: 12 Deneyici × 14 Gün',
@@ -236,8 +299,14 @@ export const translations: Record<Language, Translations> = {
       browseAppsBtn: 'Uygulamaları Keşfet',
       submitNewBtn: 'Yeni Uygulama Ekle',
       editProfileName: 'Geliştirici Adı',
-      demoBanner:
-        'Yerel / Demo Modu: Veriler şu an tarayıcında (localStorage) saklanıyor. Cloudflare Pages + D1 bağlandığında tüm toplulukla canlı senkronize olur.',
+      saveName: 'Kaydet',
+      nameSaved: 'Geliştirici adın güncellendi.',
+      liveBanner:
+        'Cloudflare D1 Canlı Bağlantı Aktif: Uygulamaların, 14 günlük check-in kayıtların ve karman tüm cihazlardan senkronize saklanır.',
+      signedOutTitle: 'Geliştirici panelini açmak için giriş yap',
+      signedOutDesc:
+        '14 günlük test serilerini takip etmek, karma biriktirmek ve kendi uygulamalarını yönetmek için ücretsiz hesabını oluştur.',
+      loading: 'Yükleniyor...',
     },
     submitModal: {
       title: 'Kapalı Test Uygulamanı Ekle',
@@ -338,6 +407,35 @@ export const translations: Record<Language, Translations> = {
       guide: '14-Day Guide',
       submitApp: 'Submit App',
       karmaLabel: 'Karma',
+      signIn: 'Sign In',
+      signOut: 'Sign Out',
+    },
+    auth: {
+      loginTitle: 'Sign In to Play12',
+      loginSubtitle: 'Your 14-day testing streaks and karma sync live on Cloudflare D1.',
+      registerTitle: 'Create Free Developer Account',
+      registerSubtitle: 'Join the community, list your apps, and reach 12+ opted-in testers fast.',
+      loginTab: 'Sign In',
+      registerTab: 'Create Account',
+      welcomeBonus: 'New accounts start with +30 community karma right away!',
+      nameLabel: 'Developer / Studio Name',
+      namePlaceholder: 'e.g. Ali Studio',
+      emailLabel: 'Email Address',
+      passwordLabel: 'Password (min 6 characters)',
+      loginButton: 'Sign In',
+      registerButton: 'Create Account (+30 Karma)',
+      submitting: 'Please wait...',
+      signInRequired: 'Sign in or create a free account to continue.',
+      signedInAs: (name: string) => `Welcome back, ${name}!`,
+      signedOut: 'You have been signed out.',
+      errors: {
+        emailExists: 'An account with this email already exists. Try signing in.',
+        invalidCredentials: 'Invalid email or password.',
+        passwordShort: 'Password must be at least 6 characters.',
+        invalidEmail: 'Please enter a valid email address.',
+        invalidName: 'Developer name must be at least 2 characters.',
+        generic: 'Something went wrong, please try again.',
+      },
     },
     hero: {
       badge: 'Google Play Closed Testing Rule: 12 Testers × 14 Days',
@@ -430,8 +528,14 @@ export const translations: Record<Language, Translations> = {
       browseAppsBtn: 'Browse Apps',
       submitNewBtn: 'Submit New App',
       editProfileName: 'Developer Name',
-      demoBanner:
-        'Local / Demo Mode: Data is saved in your browser (localStorage). Once connected to Cloudflare Pages + D1, everything syncs live across the community.',
+      saveName: 'Save',
+      nameSaved: 'Developer name updated.',
+      liveBanner:
+        'Live Cloudflare D1 Connected: Your apps, 14-day check-in streaks, and karma are persisted globally across devices.',
+      signedOutTitle: 'Sign in to access your developer dashboard',
+      signedOutDesc:
+        'Create a free account to track your 14-day streaks, earn karma, and manage your submitted Android apps.',
+      loading: 'Loading...',
     },
     submitModal: {
       title: 'Submit Your Closed Test App',

@@ -2,36 +2,40 @@
 
 Google Play kişisel geliştirici hesapları için zorunlu olan **12 deneyici × 14 gün kapalı test** kuralını karşılıklı dayanışma ("test et, test edil") ile tamamlamayı sağlayan, Türkçe ve İngilizce iki dilli topluluk platformu.
 
+- **Canlı Site:** https://play12.mar-mustafa-ali.workers.dev
+- **Altyapı:** React + TypeScript + Tailwind CSS + Cloudflare Workers Static Assets + Cloudflare D1 (`play12-db`, WEUR)
+
 ## Özellikler
 
 - **TR / EN Çift Dil Desteği:** Tek tıkla Türkçe ve İngilizce arasında anında geçiş.
-- **Karşılıklı Test & Karma Sistemi:** Başka geliştiricilerin uygulamalarını test ederek karma kazan, kendi uygulamanı öne çıkar.
-- **12 Deneyici + 14 Günlük Check-in Takibi:** Her uygulama için `X / 12` deneyici ilerleme çubuğu, günlük check-in butonu ve 14 günlük seri takibi.
-- **Google Play Console Kontrol Listesi:** Google Groups bağlantısı, Web opt-in ve Android opt-in URL'leri için adım adım doğrulama ve rehber.
-- **Cloudflare Pages + D1 Hazır Mimari:** `wrangler.toml`, `db/schema.sql` ve `functions/api/apps.ts` ile Cloudflare domain'ine dakikalar içinde yayınlanmaya hazır.
+- **Gerçek Kullanıcı Hesapları & Oturum (Cloudflare D1):** E-posta + şifre (Web Crypto PBKDF2-SHA256) kayıt/giriş ve `HttpOnly` oturum çerezleri; yeni üyelere +30 başlangıç karması.
+- **Canlı D1 Veritabanı:** Uygulamalar, tester sayıları, 14 günlük günlük check-in serileri, karma puanları ve cihaz geri bildirimleri Cloudflare D1 üzerinde kalıcı saklanır.
+- **Google Play Console Kontrol Listesi:** Google Groups bağlantısı, Web opt-in ve Android opt-in URL'leri için adım adım doğrulama ve 3 dakikalık rehber.
 
-## Yerel Geliştirme (Local Dev)
+## Yerel Geliştirme
 
 ```powershell
 npm install
-npm run dev
+npx wrangler d1 execute play12-db --local --file=./db/schema.sql
+npx wrangler d1 execute play12-db --local --file=./db/seed.sql
+npm run build
+npm run cf:dev
 ```
 
-Tarayıcıda `http://localhost:5173` adresini açın. Yerelde Cloudflare D1 bağlı değilken uygulama otomatik olarak `localStorage` tabanlı demo verileriyle tam etkileşimli çalışır.
+## Yayınlama (Cloudflare Workers)
 
-## Cloudflare Pages & Custom Domain Yayınlama
+```powershell
+npm run cf:deploy
+```
 
-1. [Cloudflare Dashboard](https://dash.cloudflare.com/) → **Workers & Pages** → **Create** → **Pages** → **Connect to Git**.
-2. GitHub'dan `play12` reposunu seçin.
-3. Build ayarları:
-   - **Framework preset:** `Vite`
-   - **Build command:** `npm run build`
-   - **Build output directory:** `dist`
-4. **Custom domains** sekmesinden Cloudflare'deki alan adınızı (`orn: play12.domaininiz.com` veya ana domain) tek tıkla bağlayın.
-5. (Opsiyonel — kalıcı veritabanı için) D1 kurulumu:
-   ```powershell
-   npx wrangler d1 create play12-db
-   # Çıktıdaki database_id değerini wrangler.toml içine yazın
-   npx wrangler d1 execute play12-db --remote --file=./db/schema.sql
-   ```
-   Cloudflare Pages proje ayarlarında **Settings → Bindings → Add → D1 database** ile `DB` binding'ini `play12-db` veritabanına bağlayın.
+## Özel Alan Adı (Custom Domain) Bağlama
+
+Cloudflare hesabındaki bir alan adını (`play12.domainin.com` veya ana domain) bağlamak için `wrangler.jsonc` içine `routes` eklenebilir:
+
+```jsonc
+"routes": [
+  { "pattern": "play12.domainin.com", "custom_domain": true }
+]
+```
+
+Ardından `npm run cf:deploy` çalıştırmak yeterlidir; SSL sertifikası ve DNS kaydı Cloudflare tarafından otomatik oluşturulur.

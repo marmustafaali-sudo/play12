@@ -1,0 +1,104 @@
+import type { AuthUser, FeedbackNote, NewAppInput, TestApp, TesterMembership } from '../types';
+
+export class ApiError extends Error {
+  code: string;
+  status: number;
+
+  constructor(code: string, status: number) {
+    super(code);
+    this.code = code;
+    this.status = status;
+  }
+}
+
+async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(path, {
+    credentials: 'same-origin',
+    headers: {
+      'content-type': 'application/json',
+      ...(init?.headers ?? {}),
+    },
+    ...init,
+  });
+
+  const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!res.ok) {
+    throw new ApiError(typeof data.error === 'string' ? data.error : 'REQUEST_FAILED', res.status);
+  }
+  return data as T;
+}
+
+export interface AuthResponse {
+  user: AuthUser | null;
+  memberships: Record<string, TesterMembership>;
+}
+
+export function fetchMe(): Promise<AuthResponse> {
+  return apiRequest<AuthResponse>('/api/auth/me');
+}
+
+export function registerAccount(input: {
+  email: string;
+  password: string;
+  name: string;
+}): Promise<{ user: AuthUser; memberships: Record<string, TesterMembership> }> {
+  return apiRequest('/api/auth/register', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export function loginAccount(input: {
+  email: string;
+  password: string;
+}): Promise<{ user: AuthUser; memberships: Record<string, TesterMembership> }> {
+  return apiRequest('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export function logoutAccount(): Promise<{ ok: boolean }> {
+  return apiRequest('/api/auth/logout', { method: 'POST' });
+}
+
+export function updateProfileName(name: string): Promise<{ user: AuthUser }> {
+  return apiRequest('/api/profile', {
+    method: 'PATCH',
+    body: JSON.stringify({ name }),
+  });
+}
+
+export function fetchApps(): Promise<{ apps: TestApp[] }> {
+  return apiRequest<{ apps: TestApp[] }>('/api/apps');
+}
+
+export function submitNewApp(input: NewAppInput): Promise<{ app: TestApp }> {
+  return apiRequest<{ app: TestApp }>('/api/apps', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export function joinAppTest(
+  appId: string
+): Promise<{ karma: number; testersCount: number; membership: TesterMembership }> {
+  return apiRequest(`/api/apps/${encodeURIComponent(appId)}/join`, { method: 'POST' });
+}
+
+export function checkinAppTest(
+  appId: string
+): Promise<{ karma: number; membership: TesterMembership }> {
+  return apiRequest(`/api/apps/${encodeURIComponent(appId)}/checkin`, { method: 'POST' });
+}
+
+export function postAppFeedback(
+  appId: string,
+  text: string,
+  device: string
+): Promise<{ feedback: FeedbackNote }> {
+  return apiRequest(`/api/apps/${encodeURIComponent(appId)}/feedback`, {
+    method: 'POST',
+    body: JSON.stringify({ text, device }),
+  });
+}

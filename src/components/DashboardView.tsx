@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import {
   CheckCircle2,
   Check,
@@ -5,42 +6,91 @@ import {
   Sparkles,
   Plus,
   Compass,
-  Info,
+  Database,
   User,
+  LogIn,
 } from 'lucide-react';
 import type { Translations } from '../i18n';
-import type { TestApp, UserProfile } from '../types';
+import type { AuthUser, TestApp, TesterMembership } from '../types';
 
 interface DashboardViewProps {
   t: Translations;
   apps: TestApp[];
-  profile: UserProfile;
+  user: AuthUser | null;
+  memberships: Record<string, TesterMembership>;
   todayKey: string;
   onCheckin: (appId: string) => void;
-  onUpdateName: (name: string) => void;
+  onSaveName: (name: string) => Promise<void>;
   onBrowseApps: () => void;
   onOpenSubmit: () => void;
+  onOpenAuth: () => void;
 }
 
 export function DashboardView({
   t,
   apps,
-  profile,
+  user,
+  memberships,
   todayKey,
   onCheckin,
-  onUpdateName,
+  onSaveName,
   onBrowseApps,
   onOpenSubmit,
+  onOpenAuth,
 }: DashboardViewProps) {
-  const joinedApps = apps.filter((app) => Boolean(profile.memberships[app.id]));
+  const [nameDraft, setNameDraft] = useState(user?.name ?? '');
+  const [savingName, setSavingName] = useState(false);
+
+  useEffect(() => {
+    setNameDraft(user?.name ?? '');
+  }, [user?.name]);
+
+  if (!user) {
+    return (
+      <section className="mx-auto max-w-3xl px-4 py-16 text-center sm:px-6">
+        <div className="rounded-3xl border border-slate-200 bg-white p-10 shadow-xs">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
+            <LogIn className="h-6 w-6" />
+          </div>
+          <h1 className="mt-4 text-2xl font-extrabold text-slate-900">
+            {t.dashboard.signedOutTitle}
+          </h1>
+          <p className="mx-auto mt-2 max-w-md text-sm text-slate-600">
+            {t.dashboard.signedOutDesc}
+          </p>
+          <button
+            type="button"
+            onClick={onOpenAuth}
+            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-3 text-sm font-bold text-white shadow-xs transition-all hover:bg-emerald-700"
+          >
+            <LogIn className="h-4 w-4" />
+            {t.nav.signIn} / {t.auth.registerTab}
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  const joinedApps = apps.filter((app) => Boolean(memberships[app.id]));
   const myApps = apps.filter((app) => app.isOwn);
+
+  const handleNameSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!nameDraft.trim() || nameDraft.trim() === user.name) return;
+    setSavingName(true);
+    try {
+      await onSaveName(nameDraft.trim());
+    } finally {
+      setSavingName(false);
+    }
+  };
 
   return (
     <section className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-      {/* Demo Mode Notice */}
-      <div className="mb-6 flex items-start gap-2.5 rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-xs font-medium text-sky-900">
-        <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" />
-        <p>{t.dashboard.demoBanner}</p>
+      {/* Live D1 Notice */}
+      <div className="mb-6 flex items-start gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-950">
+        <Database className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+        <p>{t.dashboard.liveBanner}</p>
       </div>
 
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -48,19 +98,37 @@ export function DashboardView({
           <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
             {t.dashboard.title}
           </h1>
-          <p className="mt-1 text-sm text-slate-600">{t.dashboard.subtitle}</p>
+          <p className="mt-1 text-sm text-slate-600">
+            {user.handle} · {user.email}
+          </p>
         </div>
 
-        <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2">
+        <form
+          onSubmit={handleNameSubmit}
+          className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-1.5"
+        >
           <User className="h-4 w-4 text-slate-400" />
-          <label className="text-xs font-semibold text-slate-500">{t.dashboard.editProfileName}:</label>
+          <label className="text-xs font-semibold text-slate-500">
+            {t.dashboard.editProfileName}:
+          </label>
           <input
             type="text"
-            value={profile.name}
-            onChange={(e) => onUpdateName(e.target.value)}
+            minLength={2}
+            maxLength={48}
+            value={nameDraft}
+            onChange={(e) => setNameDraft(e.target.value)}
             className="w-32 bg-transparent text-xs font-bold text-slate-900 focus:outline-none"
           />
-        </div>
+          {nameDraft.trim() !== user.name && nameDraft.trim().length >= 2 && (
+            <button
+              type="submit"
+              disabled={savingName}
+              className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+            >
+              {t.dashboard.saveName}
+            </button>
+          )}
+        </form>
       </div>
 
       {/* Karma Overview Card */}
@@ -71,7 +139,7 @@ export function DashboardView({
             {t.dashboard.karmaCardTitle}
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-4xl font-extrabold text-slate-900">{profile.karma}</span>
+            <span className="text-4xl font-extrabold text-slate-900">{user.karma}</span>
             <span className="text-sm font-bold text-amber-700">{t.nav.karmaLabel}</span>
           </div>
           <p className="mt-2 max-w-xl text-xs leading-relaxed text-slate-600">
@@ -131,7 +199,7 @@ export function DashboardView({
         ) : (
           <div className="mt-4 grid gap-4 md:grid-cols-2">
             {joinedApps.map((app) => {
-              const membership = profile.memberships[app.id];
+              const membership = memberships[app.id];
               const checkedInToday = membership.checkinDates.includes(todayKey);
 
               return (

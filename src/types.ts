@@ -43,14 +43,15 @@ export interface TesterMembership {
   appId: string;
   joinedAt: string;
   daysCompleted: number;
-  checkinDates: string[]; // YYYY-MM-DD
+  checkinDates: string[]; // YYYY-MM-DD (UTC)
 }
 
-export interface UserProfile {
+export interface AuthUser {
+  id: string;
+  email: string;
   name: string;
   handle: string;
   karma: number;
-  memberships: Record<string, TesterMembership>;
 }
 
 export interface NewAppInput {

@@ -1,6 +1,15 @@
-import { Globe, LayoutDashboard, BookOpen, Plus, Sparkles, Compass } from 'lucide-react';
+import {
+  Globe,
+  LayoutDashboard,
+  BookOpen,
+  Plus,
+  Sparkles,
+  Compass,
+  LogIn,
+  LogOut,
+} from 'lucide-react';
 import type { Translations } from '../i18n';
-import type { Language } from '../types';
+import type { AuthUser, Language } from '../types';
 
 export type ActiveTab = 'apps' | 'dashboard' | 'guide';
 
@@ -8,22 +17,26 @@ interface NavbarProps {
   t: Translations;
   lang: Language;
   activeTab: ActiveTab;
-  karma: number;
+  user: AuthUser | null;
   testingCount: number;
   onSelectTab: (tab: ActiveTab) => void;
   onToggleLang: () => void;
   onOpenSubmit: () => void;
+  onOpenAuth: () => void;
+  onLogout: () => void;
 }
 
 export function Navbar({
   t,
   lang,
   activeTab,
-  karma,
+  user,
   testingCount,
   onSelectTab,
   onToggleLang,
   onOpenSubmit,
+  onOpenAuth,
+  onLogout,
 }: NavbarProps) {
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/85 backdrop-blur-md">
@@ -45,7 +58,7 @@ export function Navbar({
             <div className="flex items-center gap-1.5">
               <span className="text-lg font-extrabold tracking-tight text-slate-900">Play12</span>
               <span className="hidden rounded-md bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700 sm:inline-block">
-                Beta
+                Live
               </span>
             </div>
             <p className="hidden text-[11px] font-medium text-slate-500 sm:block">
@@ -99,16 +112,39 @@ export function Navbar({
         </nav>
 
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => onSelectTab('dashboard')}
-            className="hidden items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800 transition-colors hover:bg-amber-100 sm:flex"
-            title={t.nav.karmaLabel}
-          >
-            <Sparkles className="h-3.5 w-3.5 text-amber-500" />
-            <span>{karma}</span>
-            <span className="font-semibold text-amber-700/80">{t.nav.karmaLabel}</span>
-          </button>
+          {user ? (
+            <>
+              <button
+                type="button"
+                onClick={() => onSelectTab('dashboard')}
+                className="hidden items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800 transition-colors hover:bg-amber-100 sm:flex"
+                title={user.handle}
+              >
+                <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+                <span>{user.karma}</span>
+                <span className="font-semibold text-amber-700/80">{t.nav.karmaLabel}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onLogout}
+                className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 hover:text-rose-600"
+                title={t.nav.signOut}
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span className="hidden lg:inline">{t.nav.signOut}</span>
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={onOpenAuth}
+              className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50"
+            >
+              <LogIn className="h-3.5 w-3.5 text-emerald-600" />
+              <span>{t.nav.signIn}</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -126,7 +162,7 @@ export function Navbar({
             className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition-all hover:bg-emerald-700 active:scale-[0.98] sm:text-sm"
           >
             <Plus className="h-4 w-4" />
-            <span className="hidden xs:inline sm:inline">{t.nav.submitApp}</span>
+            <span className="hidden sm:inline">{t.nav.submitApp}</span>
           </button>
         </div>
       </div>
@@ -151,7 +187,7 @@ export function Navbar({
           }`}
         >
           <LayoutDashboard className="h-3.5 w-3.5" />
-          {t.nav.dashboard} ({karma})
+          {t.nav.dashboard} {user ? `(${user.karma})` : ''}
         </button>
         <button
           type="button"
