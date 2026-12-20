@@ -62,6 +62,8 @@ export interface Pack {
   durationDays: number;
   currentDay: number;
   isUserMember: boolean;
+  todayCheckedAppIds: string[];
+  totalCheckins: number;
   members: PackMember[];
 }
 
@@ -78,6 +80,9 @@ export interface AuthUser {
   name: string;
   handle: string;
   karma: number;
+  reputation: number;
+  strikes: number;
+  setupCompleted: boolean;
 }
 
 export interface NewAppInput {

@@ -8,6 +8,7 @@ import {
   LogOut,
   PlayCircle,
   CalendarCheck,
+  Users,
 } from 'lucide-react';
 import type { AuthUser, Language, TestApp, TesterMembership } from '../types';
 
@@ -21,7 +22,9 @@ interface ProfileViewProps {
   onOpenAuth: () => void;
   onLogout: () => void;
   onToggleLang: () => void;
-  onGoToLibrary: () => void;
+  onOpenMyApps: () => void;
+  onOpenHowItWorks: () => void;
+  onOpenSetupGuide: () => void;
   onCheckin: (appId: string) => void;
 }
 
@@ -35,11 +38,12 @@ export function ProfileView({
   onOpenAuth,
   onLogout,
   onToggleLang,
-  onGoToLibrary,
+  onOpenMyApps,
+  onOpenHowItWorks,
+  onOpenSetupGuide,
   onCheckin,
 }: ProfileViewProps) {
   const [showStreaks, setShowStreaks] = useState(false);
-  const [showGuide, setShowGuide] = useState(false);
   const isTr = lang === 'tr';
 
   const joinedApps = apps.filter((a) => Boolean(memberships[a.id]));
@@ -56,7 +60,7 @@ export function ProfileView({
           </h1>
           <p className="mx-auto mt-2 max-w-sm text-sm text-slate-400">
             {isTr
-              ? 'Ücretsiz hesap aç (+40 Puan hediye), 16’lı gruplara katıl ve 14 günlük test serilerini kaydet.'
+              ? 'Ücretsiz hesap aç (+40 Puan hediye), 16’lı Pack gruplarına katıl ve 14 günlük test serilerini takip et.'
               : 'Create a free account (+40 starter points), join 16-dev Packs, and track your 14-day streaks.'}
           </p>
           <button
@@ -72,12 +76,24 @@ export function ProfileView({
         <div className="mt-4 space-y-2">
           <button
             type="button"
-            onClick={() => setShowGuide((v) => !v)}
+            onClick={onOpenHowItWorks}
             className="flex w-full items-center justify-between rounded-2xl border border-white/[0.07] bg-[#181d24] px-4 py-4 text-left text-sm font-semibold text-white hover:bg-[#1f2630]"
           >
             <span className="flex items-center gap-3">
               <BookOpen className="h-5 w-5 text-slate-400" />
-              {isTr ? 'Nasıl Çalışır? (Google Play 12×14)' : 'How It Works (Google Play 12×14)'}
+              {isTr ? 'Nasıl Çalışır?' : 'How It Works'}
+            </span>
+            <ChevronRight className="h-4 w-4 text-slate-500" />
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenSetupGuide}
+            className="flex w-full items-center justify-between rounded-2xl border border-white/[0.07] bg-[#181d24] px-4 py-4 text-left text-sm font-semibold text-white hover:bg-[#1f2630]"
+          >
+            <span className="flex items-center gap-3">
+              <Users className="h-5 w-5 text-[#7c85ff]" />
+              {isTr ? 'Zorunlu Kurulum Rehberi' : 'Mandatory Setup Guide'}
             </span>
             <ChevronRight className="h-4 w-4 text-slate-500" />
           </button>
@@ -94,8 +110,6 @@ export function ProfileView({
             <ChevronRight className="h-4 w-4 text-slate-500" />
           </button>
         </div>
-
-        {showGuide && <InlineGuide isTr={isTr} />}
       </div>
     );
   }
@@ -110,12 +124,12 @@ export function ProfileView({
         <div className="min-w-0">
           <h1 className="truncate text-2xl font-extrabold text-white">{user.name}</h1>
           <p className="truncate font-mono text-xs text-slate-400">
-            {user.handle} · {user.email}
+            {user.handle} · {user.reputation} RP
           </p>
         </div>
       </div>
 
-      {/* Blue Points Card (matching tc_06_profile.png Moons Card) */}
+      {/* Blue Overview Card */}
       <div className="mt-5 rounded-3xl bg-gradient-to-br from-[#3b4eff] to-[#4f46e5] p-5 text-white shadow-xl">
         <p className="text-sm font-bold text-white/90">{isTr ? 'Özet' : 'Overview'}</p>
         <div className="mt-3 grid grid-cols-3 gap-2.5">
@@ -124,8 +138,8 @@ export function ProfileView({
             <p className="mt-0.5 text-[11px] text-white/80">{isTr ? 'Puan' : 'Points'}</p>
           </div>
           <div className="rounded-2xl bg-white/15 p-3 text-center">
-            <p className="font-mono text-2xl font-extrabold">{joinedApps.length}</p>
-            <p className="mt-0.5 text-[11px] text-white/80">{isTr ? 'Test' : 'Testing'}</p>
+            <p className="font-mono text-2xl font-extrabold">{user.reputation}</p>
+            <p className="mt-0.5 text-[11px] text-white/80">{isTr ? 'Güven (RP)' : 'Trust (RP)'}</p>
           </div>
           <div className="rounded-2xl bg-white/15 p-3 text-center">
             <p className="font-mono text-2xl font-extrabold">{libraryCount}</p>
@@ -134,12 +148,24 @@ export function ProfileView({
         </div>
       </div>
 
-      {/* Account Menu List */}
+      {/* Account Menu */}
       <p className="mt-6 text-xs font-bold uppercase tracking-wider text-slate-400">
         {isTr ? 'Hesabınız' : 'Your Account'}
       </p>
 
       <div className="mt-2.5 space-y-2">
+        <button
+          type="button"
+          onClick={onOpenMyApps}
+          className="flex w-full items-center justify-between rounded-2xl border border-white/[0.07] bg-[#181d24] px-4 py-4 text-left text-sm font-semibold text-white hover:bg-[#1f2630]"
+        >
+          <span className="flex items-center gap-3">
+            <PlayCircle className="h-5 w-5 text-slate-400" />
+            {isTr ? 'Uygulamalarım' : 'My Apps'}
+          </span>
+          <ChevronRight className="h-4 w-4 text-slate-500" />
+        </button>
+
         <button
           type="button"
           onClick={() => setShowStreaks((v) => !v)}
@@ -208,31 +234,51 @@ export function ProfileView({
 
         <button
           type="button"
-          onClick={onGoToLibrary}
-          className="flex w-full items-center justify-between rounded-2xl border border-white/[0.07] bg-[#181d24] px-4 py-4 text-left text-sm font-semibold text-white hover:bg-[#1f2630]"
-        >
-          <span className="flex items-center gap-3">
-            <PlayCircle className="h-5 w-5 text-slate-400" />
-            {isTr ? 'Uygulamalarım' : 'My Apps'}
-          </span>
-          <ChevronRight className="h-4 w-4 text-slate-500" />
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setShowGuide((v) => !v)}
+          onClick={onOpenHowItWorks}
           className="flex w-full items-center justify-between rounded-2xl border border-white/[0.07] bg-[#181d24] px-4 py-4 text-left text-sm font-semibold text-white hover:bg-[#1f2630]"
         >
           <span className="flex items-center gap-3">
             <BookOpen className="h-5 w-5 text-slate-400" />
-            {isTr ? 'Nasıl Çalışır? (14 Gün Rehberi)' : 'How It Works (14-Day Guide)'}
+            {isTr ? 'Nasıl Çalışır' : 'How It Works'}
           </span>
-          <ChevronRight
-            className={`h-4 w-4 text-slate-500 transition-transform ${showGuide ? 'rotate-90' : ''}`}
-          />
+          <ChevronRight className="h-4 w-4 text-slate-500" />
         </button>
+      </div>
 
-        {showGuide && <InlineGuide isTr={isTr} />}
+      {/* App Settings Section (matching 11_profile_bottom.png) */}
+      <p className="mt-6 text-xs font-bold uppercase tracking-wider text-slate-400">
+        {isTr ? 'Uygulama Ayarları' : 'App Settings'}
+      </p>
+
+      <div className="mt-2.5 space-y-2">
+        <button
+          type="button"
+          onClick={onOpenSetupGuide}
+          className="flex w-full items-center justify-between rounded-2xl border border-white/[0.07] bg-[#181d24] px-4 py-3.5 text-left hover:bg-[#1f2630]"
+        >
+          <div className="flex items-center gap-3">
+            <Users className="h-5 w-5 text-[#7c85ff]" />
+            <div>
+              <p className="text-sm font-semibold text-white">
+                {isTr ? 'Zorunlu Kurulum Rehberi' : 'Mandatory Setup Guide'}
+              </p>
+              <p
+                className={`text-xs font-semibold ${
+                  user.setupCompleted ? 'text-emerald-400' : 'text-amber-300'
+                }`}
+              >
+                {user.setupCompleted
+                  ? isTr
+                    ? 'Kurulum tamamlandı'
+                    : 'Setup completed'
+                  : isTr
+                    ? 'Kurulum bekleniyor (1 kez)'
+                    : 'Action required (1 time)'}
+              </p>
+            </div>
+          </div>
+          <ChevronRight className="h-4 w-4 text-slate-500" />
+        </button>
 
         <button
           type="button"
@@ -246,53 +292,17 @@ export function ProfileView({
           <ChevronRight className="h-4 w-4 text-slate-500" />
         </button>
 
-        <button
-          type="button"
-          onClick={onLogout}
-          className="flex w-full items-center justify-between rounded-2xl border border-white/[0.07] bg-[#181d24] px-4 py-4 text-left text-sm font-semibold text-rose-300 hover:bg-rose-500/10"
-        >
-          <span className="flex items-center gap-3">
-            <LogOut className="h-5 w-5" />
+        <div className="pt-3 text-center">
+          <button
+            type="button"
+            onClick={onLogout}
+            className="inline-flex items-center gap-2 rounded-full border border-[#4f5bff]/60 px-6 py-2.5 text-sm font-bold text-white hover:bg-[#4f5bff]/15"
+          >
+            <LogOut className="h-4 w-4" />
             {isTr ? 'Çıkış Yap' : 'Sign Out'}
-          </span>
-        </button>
+          </button>
+        </div>
       </div>
-    </div>
-  );
-}
-
-function InlineGuide({ isTr }: { isTr: boolean }) {
-  return (
-    <div className="mt-2 space-y-2.5 rounded-2xl border border-white/[0.08] bg-[#141920] p-4 text-xs leading-relaxed text-slate-300">
-      <p className="font-bold text-white">
-        {isTr ? 'Google Play 12 Deneyici × 14 Gün Kuralı' : 'Google Play 12 Testers × 14 Days Rule'}
-      </p>
-      <p>
-        <strong className="text-white">1.</strong>{' '}
-        {isTr
-          ? 'Deneyici olarak 1 kez ortak topluluk grubuna katıl: '
-          : 'Join the official community group once as a tester: '}
-        <a
-          href="https://groups.google.com/g/play12testerc"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="font-mono text-[#7c85ff] underline"
-        >
-          groups.google.com/g/play12testerc
-        </a>
-      </p>
-      <p>
-        <strong className="text-white">2.</strong>{' '}
-        {isTr
-          ? 'Kendi uygulaman için Play Console → Kapalı Test → Deneyiciler kısmında Google Grupları seçeneğine play12testerc@googlegroups.com adresini ekle.'
-          : 'For your own app, add play12testerc@googlegroups.com under Play Console → Closed Testing → Testers → Google Groups.'}
-      </p>
-      <p>
-        <strong className="text-white">3.</strong>{' '}
-        {isTr
-          ? 'Uygulamanı Kütüphanem’e ekle ve 16’lı bir Gruba (Pack) katıl; 16 geliştirici 16 gün birbirinin uygulamasını test ederek 12+ şartını güvenle geçer.'
-          : 'Save your app in App Library and join a 16-dev Pack so everyone finishes 14+ days together safely.'}
-      </p>
     </div>
   );
 }

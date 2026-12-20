@@ -2,6 +2,7 @@ const SESSION_COOKIE_NAME = 'play12_session';
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
 const PBKDF2_ITERATIONS = 100_000;
 const DEFAULT_COMMUNITY_GROUP = 'https://groups.google.com/g/play12testerc';
+const MAX_ICON_DATA_LEN = 180_000;
 const VALID_CATEGORIES = new Set([
   'games',
   'tools',
@@ -18,6 +19,9 @@ interface UserRow {
   handle: string;
   password_hash: string;
   karma: number;
+  reputation: number | null;
+  strikes: number | null;
+  setup_completed: number | null;
   created_at: string;
 }
 
@@ -206,6 +210,19 @@ function isValidHttpUrl(value: string): boolean {
   }
 }
 
+function sanitizeIconUrl(value: string | undefined): string {
+  const trimmed = value?.trim() ?? '';
+  if (!trimmed) return '';
+  if (isValidHttpUrl(trimmed) && trimmed.length <= 1024) return trimmed;
+  if (
+    /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/.test(trimmed) &&
+    trimmed.length <= MAX_ICON_DATA_LEN
+  ) {
+    return trimmed;
+  }
+  return '';
+}
+
 async function getAuthenticatedUser(request: Request, env: Env): Promise<UserRow | null> {
   const cookies = parseCookies(request.headers.get('cookie'));
   const rawToken = cookies[SESSION_COOKIE_NAME];
@@ -213,7 +230,8 @@ async function getAuthenticatedUser(request: Request, env: Env): Promise<UserRow
 
   const tokenHash = await sha256Hex(rawToken);
   const user = await env.DB.prepare(
-    `SELECT u.id, u.email, u.name, u.handle, u.password_hash, u.karma, u.created_at
+    `SELECT u.id, u.email, u.name, u.handle, u.password_hash, u.karma,
+            u.reputation, u.strikes, u.setup_completed, u.created_at
      FROM sessions s
      INNER JOIN users u ON u.id = s.user_id
      WHERE s.token_hash = ? AND s.expires_at > datetime('now')
@@ -283,6 +301,9 @@ function serializeUser(user: UserRow) {
     name: user.name,
     handle: user.handle,
     karma: user.karma,
+    reputation: user.reputation ?? 100,
+    strikes: user.strikes ?? 0,
+    setupCompleted: (user.setup_completed ?? 0) === 1,
   };
 }
 
@@ -337,22 +358,17 @@ export default {
     }
 
     try {
-      // GET /api/health
       if (pathname === '/api/health' && method === 'GET') {
         return json({ ok: true, db: 'd1', today: getTodayUtc() });
       }
 
-      // GET /api/auth/me
       if (pathname === '/api/auth/me' && method === 'GET') {
         const user = await getAuthenticatedUser(request, env);
-        if (!user) {
-          return json({ user: null, memberships: {} });
-        }
+        if (!user) return json({ user: null, memberships: {} });
         const memberships = await getUserMemberships(user.id, env);
         return json({ user: serializeUser(user), memberships });
       }
 
-      // POST /api/auth/register
       if (pathname === '/api/auth/register' && method === 'POST') {
         const body = await readJsonBody<{ email?: string; password?: string; name?: string }>(
           request
@@ -374,16 +390,14 @@ export default {
         const existing = await env.DB.prepare('SELECT id FROM users WHERE email = ? LIMIT 1')
           .bind(email)
           .first<{ id: string }>();
-        if (existing) {
-          return json({ error: 'EMAIL_EXISTS' }, 409);
-        }
+        if (existing) return json({ error: 'EMAIL_EXISTS' }, 409);
 
         const id = crypto.randomUUID();
         const handle = makeHandle(name, email);
         const passwordHash = await hashPassword(password);
 
         await env.DB.prepare(
-          'INSERT INTO users (id, email, name, handle, password_hash, karma) VALUES (?, ?, ?, ?, ?, 40)'
+          'INSERT INTO users (id, email, name, handle, password_hash, karma, reputation, strikes, setup_completed) VALUES (?, ?, ?, ?, ?, 40, 100, 0, 0)'
         )
           .bind(id, email, name, handle, passwordHash)
           .run();
@@ -391,7 +405,16 @@ export default {
         const cookie = await createSession(id, url, env);
         return json(
           {
-            user: { id, email, name, handle, karma: 40 },
+            user: {
+              id,
+              email,
+              name,
+              handle,
+              karma: 40,
+              reputation: 100,
+              strikes: 0,
+              setupCompleted: false,
+            },
             memberships: {},
           },
           201,
@@ -399,18 +422,15 @@ export default {
         );
       }
 
-      // POST /api/auth/login
       if (pathname === '/api/auth/login' && method === 'POST') {
         const body = await readJsonBody<{ email?: string; password?: string }>(request);
         const email = body?.email?.trim().toLowerCase() ?? '';
         const password = body?.password ?? '';
 
-        if (!email || !password) {
-          return json({ error: 'INVALID_CREDENTIALS' }, 400);
-        }
+        if (!email || !password) return json({ error: 'INVALID_CREDENTIALS' }, 400);
 
         const user = await env.DB.prepare(
-          'SELECT id, email, name, handle, password_hash, karma, created_at FROM users WHERE email = ? LIMIT 1'
+          'SELECT id, email, name, handle, password_hash, karma, reputation, strikes, setup_completed, created_at FROM users WHERE email = ? LIMIT 1'
         )
           .bind(email)
           .first<UserRow>();
@@ -425,7 +445,6 @@ export default {
         return json({ user: serializeUser(user), memberships }, 200, { 'set-cookie': cookie });
       }
 
-      // POST /api/auth/logout
       if (pathname === '/api/auth/logout' && method === 'POST') {
         const cookies = parseCookies(request.headers.get('cookie'));
         const rawToken = cookies[SESSION_COOKIE_NAME];
@@ -436,22 +455,28 @@ export default {
         return json({ ok: true }, 200, { 'set-cookie': buildSessionCookie('', url, true) });
       }
 
-      // PATCH /api/profile
       if (pathname === '/api/profile' && method === 'PATCH') {
         const user = await getAuthenticatedUser(request, env);
         if (!user) return json({ error: 'AUTH_REQUIRED' }, 401);
 
         const body = await readJsonBody<{ name?: string }>(request);
         const name = body?.name?.trim() ?? '';
-        if (name.length < 2 || name.length > 48) {
-          return json({ error: 'INVALID_NAME' }, 400);
-        }
+        if (name.length < 2 || name.length > 48) return json({ error: 'INVALID_NAME' }, 400);
 
         await env.DB.prepare('UPDATE users SET name = ? WHERE id = ?').bind(name, user.id).run();
         return json({ user: { ...serializeUser(user), name } });
       }
 
-      // GET /api/apps
+      if (pathname === '/api/profile/setup-complete' && method === 'POST') {
+        const user = await getAuthenticatedUser(request, env);
+        if (!user) return json({ error: 'AUTH_REQUIRED' }, 401);
+
+        await env.DB.prepare('UPDATE users SET setup_completed = 1 WHERE id = ?')
+          .bind(user.id)
+          .run();
+        return json({ user: { ...serializeUser(user), setupCompleted: true } });
+      }
+
       if (pathname === '/api/apps' && method === 'GET') {
         const user = await getAuthenticatedUser(request, env);
         const [appsRes, feedbacksRes] = await Promise.all([
@@ -487,7 +512,6 @@ export default {
         return json({ apps, libraryApps });
       }
 
-      // POST /api/apps (Save to App Library, optionally list on Home immediately)
       if (pathname === '/api/apps' && method === 'POST') {
         const user = await getAuthenticatedUser(request, env);
         if (!user) return json({ error: 'AUTH_REQUIRED' }, 401);
@@ -533,11 +557,8 @@ export default {
         const playAndroidUrl = body?.playAndroidUrl?.trim() || playWebUrl;
         const accentColor = /^#[0-9a-fA-F]{6}$/.test(body?.accentColor ?? '')
           ? body!.accentColor!
-          : '#5b5bf7';
-        const iconUrl =
-          body?.iconUrl?.trim() && isValidHttpUrl(body.iconUrl.trim())
-            ? body.iconUrl.trim()
-            : '';
+          : '#4f5bff';
+        const iconUrl = sanitizeIconUrl(body?.iconUrl);
         const isListed = body?.listNow === false ? 0 : 1;
 
         const pkgValid = /^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z0-9_]+)+$/.test(packageId);
@@ -609,7 +630,80 @@ export default {
         return json({ app: created }, 201);
       }
 
-      // POST /api/apps/:id/list (List a Library app onto Home Quick Apps)
+      // PATCH or DELETE /api/apps/:id (Edit or delete own Library app)
+      const singleAppMatch = pathname.match(/^\/api\/apps\/([^/]+)$/);
+      if (singleAppMatch && (method === 'PATCH' || method === 'DELETE')) {
+        const user = await getAuthenticatedUser(request, env);
+        if (!user) return json({ error: 'AUTH_REQUIRED' }, 401);
+        const appId = decodeURIComponent(singleAppMatch[1]);
+
+        const existing = await env.DB.prepare('SELECT * FROM apps WHERE id = ? LIMIT 1')
+          .bind(appId)
+          .first<AppRow>();
+
+        if (!existing || existing.owner_user_id !== user.id) {
+          return json({ error: 'APP_NOT_FOUND' }, 404);
+        }
+
+        if (method === 'DELETE') {
+          await env.DB.prepare('DELETE FROM apps WHERE id = ?').bind(appId).run();
+          return json({ ok: true, id: appId });
+        }
+
+        const body = await readJsonBody<{
+          name?: string;
+          developerName?: string;
+          packageId?: string;
+          playWebUrl?: string;
+          iconUrl?: string;
+          instructions?: string;
+          category?: string;
+        }>(request);
+
+        const name = (body?.name?.trim() || existing.name).slice(0, 60);
+        const developerName = (body?.developerName?.trim() || existing.developer_name).slice(0, 60);
+        const playWebUrl =
+          body?.playWebUrl?.trim() && isValidHttpUrl(body.playWebUrl.trim())
+            ? body.playWebUrl.trim()
+            : existing.play_web_url;
+        const packageId =
+          body?.packageId?.trim() &&
+          /^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z0-9_]+)+$/.test(body.packageId.trim())
+            ? body.packageId.trim()
+            : existing.package_id;
+        const iconUrl =
+          body?.iconUrl !== undefined ? sanitizeIconUrl(body.iconUrl) : (existing.icon_url ?? '');
+        const instructions =
+          body?.instructions !== undefined
+            ? body.instructions.trim().slice(0, 400)
+            : (existing.instructions ?? '');
+        const category = VALID_CATEGORIES.has(body?.category ?? '')
+          ? body!.category!
+          : existing.category;
+
+        await env.DB.prepare(
+          `UPDATE apps
+           SET name = ?, developer_name = ?, package_id = ?, play_web_url = ?,
+               play_android_url = ?, icon_url = ?, instructions = ?, category = ?
+           WHERE id = ?`
+        )
+          .bind(
+            name,
+            developerName,
+            packageId,
+            playWebUrl,
+            `https://play.google.com/store/apps/details?id=${packageId}`,
+            iconUrl,
+            instructions,
+            category,
+            appId
+          )
+          .run();
+
+        return json({ ok: true, id: appId });
+      }
+
+      // POST /api/apps/:id/list
       const listMatch = pathname.match(/^\/api\/apps\/([^/]+)\/list$/);
       if (listMatch && method === 'POST') {
         const user = await getAuthenticatedUser(request, env);
@@ -633,7 +727,9 @@ export default {
       // GET /api/packs
       if (pathname === '/api/packs' && method === 'GET') {
         const user = await getAuthenticatedUser(request, env);
-        const [packsRes, membersRes] = await Promise.all([
+        const today = getTodayUtc();
+
+        const [packsRes, membersRes, checkinsTodayRes, packTotalsRes] = await Promise.all([
           env.DB.prepare('SELECT * FROM packs ORDER BY created_at DESC LIMIT 20').all<PackRow>(),
           env.DB.prepare(
             `SELECT pm.pack_id, pm.app_id, pm.user_id, pm.joined_at,
@@ -643,6 +739,16 @@ export default {
              INNER JOIN apps a ON a.id = pm.app_id
              ORDER BY pm.joined_at ASC`
           ).all<PackMemberJoinRow>(),
+          user
+            ? env.DB.prepare(
+                'SELECT pack_id, target_app_id FROM pack_daily_checkins WHERE user_id = ? AND checkin_date = ?'
+              )
+                .bind(user.id, today)
+                .all<{ pack_id: string; target_app_id: string }>()
+            : Promise.resolve({ results: [] as Array<{ pack_id: string; target_app_id: string }> }),
+          env.DB.prepare(
+            'SELECT pack_id, COUNT(*) AS total FROM pack_daily_checkins GROUP BY pack_id'
+          ).all<{ pack_id: string; total: number }>(),
         ]);
 
         const byPack = new Map<string, PackMemberJoinRow[]>();
@@ -650,6 +756,18 @@ export default {
           const list = byPack.get(m.pack_id) ?? [];
           list.push(m);
           byPack.set(m.pack_id, list);
+        }
+
+        const checkedByPack = new Map<string, string[]>();
+        for (const c of checkinsTodayRes.results) {
+          const list = checkedByPack.get(c.pack_id) ?? [];
+          list.push(c.target_app_id);
+          checkedByPack.set(c.pack_id, list);
+        }
+
+        const totalByPack = new Map<string, number>();
+        for (const row of packTotalsRes.results) {
+          totalByPack.set(row.pack_id, Number(row.total) || 0);
         }
 
         const packs = packsRes.results.map((pack) => {
@@ -674,6 +792,8 @@ export default {
             durationDays: pack.duration_days,
             currentDay: pack.current_day,
             isUserMember: members.some((m) => m.isOwn),
+            todayCheckedAppIds: checkedByPack.get(pack.id) ?? [],
+            totalCheckins: totalByPack.get(pack.id) ?? 0,
             members,
           };
         });
@@ -690,7 +810,6 @@ export default {
         const packId = decodeURIComponent(packJoinMatch[1]);
         const body = await readJsonBody<{ appId?: string }>(request);
         const appId = body?.appId?.trim() ?? '';
-
         if (!appId) return json({ error: 'APP_REQUIRED' }, 400);
 
         const [pack, app, currentMembers] = await Promise.all([
@@ -736,6 +855,56 @@ export default {
         }
 
         return json({ ok: true, packId, appId, count: nextCount }, 201);
+      }
+
+      // POST /api/packs/:id/task-complete (Daily "The Hunt" task check-in inside a Pack)
+      const packTaskMatch = pathname.match(/^\/api\/packs\/([^/]+)\/task-complete$/);
+      if (packTaskMatch && method === 'POST') {
+        const user = await getAuthenticatedUser(request, env);
+        if (!user) return json({ error: 'AUTH_REQUIRED' }, 401);
+
+        const packId = decodeURIComponent(packTaskMatch[1]);
+        const body = await readJsonBody<{ appId?: string }>(request);
+        const targetAppId = body?.appId?.trim() ?? '';
+        if (!targetAppId) return json({ error: 'APP_REQUIRED' }, 400);
+
+        const today = getTodayUtc();
+        const existing = await env.DB.prepare(
+          'SELECT id FROM pack_daily_checkins WHERE pack_id = ? AND user_id = ? AND target_app_id = ? AND checkin_date = ? LIMIT 1'
+        )
+          .bind(packId, user.id, targetAppId, today)
+          .first<{ id: string }>();
+
+        if (existing) {
+          return json({ error: 'ALREADY_DONE_TODAY' }, 409);
+        }
+
+        const checkinId = `pdc-${crypto.randomUUID()}`;
+        const nextKarma = user.karma + 5;
+        const nextRep = Math.min(120, (user.reputation ?? 100) + 1);
+
+        await env.DB.batch([
+          env.DB.prepare(
+            'INSERT INTO pack_daily_checkins (id, pack_id, user_id, target_app_id, checkin_date) VALUES (?, ?, ?, ?, ?)'
+          ).bind(checkinId, packId, user.id, targetAppId, today),
+          env.DB.prepare('UPDATE users SET karma = ?, reputation = ? WHERE id = ?').bind(
+            nextKarma,
+            nextRep,
+            user.id
+          ),
+        ]);
+
+        const { results } = await env.DB.prepare(
+          'SELECT target_app_id FROM pack_daily_checkins WHERE pack_id = ? AND user_id = ? AND checkin_date = ?'
+        )
+          .bind(packId, user.id, today)
+          .all<{ target_app_id: string }>();
+
+        return json({
+          karma: nextKarma,
+          reputation: nextRep,
+          todayCheckedAppIds: results.map((r) => r.target_app_id),
+        });
       }
 
       // Dynamic /api/apps/:id/(join|checkin|feedback)

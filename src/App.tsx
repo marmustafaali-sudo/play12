@@ -5,6 +5,9 @@ import { getTodayUtcKey, loadInitialLanguage, saveLanguage } from './lib/storage
 import {
   ApiError,
   checkinAppTest,
+  completeMandatorySetup,
+  completePackTask,
+  deleteLibraryApp,
   fetchApps,
   fetchMe,
   fetchPacks,
@@ -16,6 +19,7 @@ import {
   postAppFeedback,
   registerAccount,
   submitNewApp,
+  updateLibraryApp,
 } from './lib/api';
 import type {
   AuthUser,
@@ -33,6 +37,9 @@ import { ProfileView } from './components/ProfileView';
 import { AppDetailModal } from './components/AppDetailModal';
 import { LibraryPickerSheet } from './components/LibraryPickerSheet';
 import { SubmitAppModal } from './components/SubmitAppModal';
+import { SetupGuideModal } from './components/SetupGuideModal';
+import { HowItWorksModal } from './components/HowItWorksModal';
+import { MyAppsModal } from './components/MyAppsModal';
 import { AuthModal } from './components/AuthModal';
 
 type PickerIntent = { mode: 'list' } | { mode: 'pack'; pack: Pack } | null;
@@ -49,9 +56,13 @@ export function App() {
   const [selectedAppId, setSelectedAppId] = useState<string | null>(null);
   const [pickerIntent, setPickerIntent] = useState<PickerIntent>(null);
   const [isSubmitOpen, setIsSubmitOpen] = useState(false);
+  const [editingApp, setEditingApp] = useState<TestApp | null>(null);
   const [submitListNow, setSubmitListNow] = useState(true);
   const [pendingPackAfterCreate, setPendingPackAfterCreate] = useState<Pack | null>(null);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const [isSetupGuideOpen, setIsSetupGuideOpen] = useState(false);
+  const [isHowItWorksOpen, setIsHowItWorksOpen] = useState(false);
+  const [isMyAppsOpen, setIsMyAppsOpen] = useState(false);
   const [busyAction, setBusyAction] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -128,6 +139,13 @@ export function App() {
     showToast(t.auth.signedOut);
   };
 
+  const handleMarkSetupComplete = async () => {
+    if (!requireAuth()) return;
+    const res = await completeMandatorySetup();
+    setUser(res.user);
+    showToast(isTr ? 'Zorunlu kurulum tamamlandı!' : 'Mandatory setup marked complete!');
+  };
+
   const handleJoinAppTest = async (appId: string) => {
     if (!requireAuth()) return;
     setBusyAction(true);
@@ -167,6 +185,34 @@ export function App() {
       showToast(t.auth.errors.generic);
     } finally {
       setBusyAction(false);
+    }
+  };
+
+  const handleCompletePackTask = async (packId: string, appId: string) => {
+    if (!requireAuth()) return;
+    try {
+      const res = await completePackTask(packId, appId);
+      setUser((prev) =>
+        prev ? { ...prev, karma: res.karma, reputation: res.reputation } : prev
+      );
+      setPacks((prev) =>
+        prev.map((p) =>
+          p.id === packId
+            ? {
+                ...p,
+                todayCheckedAppIds: res.todayCheckedAppIds,
+                totalCheckins: p.totalCheckins + 1,
+              }
+            : p
+        )
+      );
+      showToast(isTr ? 'Görev tamamlandı! +5 Puan · +1 RP' : 'Task completed! +5 Pts · +1 RP');
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'ALREADY_DONE_TODAY') {
+        showToast(isTr ? 'Bu görev bugün zaten tamamlandı.' : 'Already done today.');
+      } else {
+        showToast(t.auth.errors.generic);
+      }
     }
   };
 
@@ -236,6 +282,7 @@ export function App() {
     const res = await submitNewApp(input);
     const created = res.app;
     setIsSubmitOpen(false);
+    setEditingApp(null);
 
     if (pendingPackAfterCreate) {
       const pack = pendingPackAfterCreate;
@@ -260,6 +307,33 @@ export function App() {
         ? `${created.name} kütüphanene eklendi!`
         : `${created.name} saved to your App Library!`
     );
+  };
+
+  const handleUpdateApp = async (
+    appId: string,
+    input: {
+      name: string;
+      developerName: string;
+      packageId: string;
+      playWebUrl: string;
+      iconUrl: string;
+      instructions: string;
+      category: string;
+    }
+  ) => {
+    await updateLibraryApp(appId, input);
+    setIsSubmitOpen(false);
+    setEditingApp(null);
+    await refreshAll();
+    showToast(isTr ? 'Değişiklikler kaydedildi!' : 'Changes saved!');
+  };
+
+  const handleDeleteApp = async (appId: string) => {
+    await deleteLibraryApp(appId);
+    setIsSubmitOpen(false);
+    setEditingApp(null);
+    await refreshAll();
+    showToast(isTr ? 'Uygulama silindi.' : 'App deleted.');
   };
 
   const handleListLibraryAppDirect = async (appId: string) => {
@@ -298,11 +372,8 @@ export function App() {
             lang={lang}
             packs={packs}
             user={user}
-            memberships={memberships}
-            todayKey={todayKey}
             onJoinPackClick={handleOpenPackJoinPicker}
-            onCheckinApp={(id) => void handleCheckin(id)}
-            onJoinAppTest={(id) => void handleJoinAppTest(id)}
+            onCompletePackTask={handleCompletePackTask}
           />
         )}
 
@@ -312,8 +383,13 @@ export function App() {
             user={user}
             libraryApps={libraryApps}
             onOpenAddModal={() => {
+              setEditingApp(null);
               setSubmitListNow(false);
               setPendingPackAfterCreate(null);
+              setIsSubmitOpen(true);
+            }}
+            onEditApp={(app) => {
+              setEditingApp(app);
               setIsSubmitOpen(true);
             }}
             onOpenAuth={() => setIsAuthOpen(true)}
@@ -332,7 +408,9 @@ export function App() {
             onOpenAuth={() => setIsAuthOpen(true)}
             onLogout={() => void handleLogout()}
             onToggleLang={handleToggleLang}
-            onGoToLibrary={() => setActiveTab('library')}
+            onOpenMyApps={() => setIsMyAppsOpen(true)}
+            onOpenHowItWorks={() => setIsHowItWorksOpen(true)}
+            onOpenSetupGuide={() => setIsSetupGuideOpen(true)}
             onCheckin={(id) => void handleCheckin(id)}
           />
         )}
@@ -369,6 +447,7 @@ export function App() {
           onAddNew={() => {
             const pack = pickerIntent.mode === 'pack' ? pickerIntent.pack : null;
             setPickerIntent(null);
+            setEditingApp(null);
             setPendingPackAfterCreate(pack);
             setSubmitListNow(pack === null);
             setIsSubmitOpen(true);
@@ -382,11 +461,40 @@ export function App() {
           lang={lang}
           defaultDeveloperName={user?.name ?? 'Indie Dev'}
           listNowByDefault={submitListNow}
+          editingApp={editingApp}
           onClose={() => {
             setIsSubmitOpen(false);
+            setEditingApp(null);
             setPendingPackAfterCreate(null);
           }}
           onSubmit={handleCreateNewApp}
+          onUpdate={handleUpdateApp}
+          onDelete={handleDeleteApp}
+        />
+      )}
+
+      {isSetupGuideOpen && (
+        <SetupGuideModal
+          lang={lang}
+          completed={Boolean(user?.setupCompleted)}
+          onClose={() => setIsSetupGuideOpen(false)}
+          onMarkComplete={handleMarkSetupComplete}
+        />
+      )}
+
+      {isHowItWorksOpen && (
+        <HowItWorksModal lang={lang} onClose={() => setIsHowItWorksOpen(false)} />
+      )}
+
+      {isMyAppsOpen && (
+        <MyAppsModal
+          lang={lang}
+          libraryApps={libraryApps}
+          onClose={() => setIsMyAppsOpen(false)}
+          onEditApp={(app) => {
+            setEditingApp(app);
+            setIsSubmitOpen(true);
+          }}
         />
       )}
 

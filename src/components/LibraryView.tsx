@@ -1,4 +1,4 @@
-import { Lightbulb, Play, Plus, Check } from 'lucide-react';
+import { Lightbulb, Play, Plus, Check, ChevronRight } from 'lucide-react';
 import type { AuthUser, Language, TestApp } from '../types';
 import { AppIcon } from './AppIcon';
 
@@ -7,6 +7,7 @@ interface LibraryViewProps {
   user: AuthUser | null;
   libraryApps: TestApp[];
   onOpenAddModal: () => void;
+  onEditApp: (app: TestApp) => void;
   onOpenAuth: () => void;
   onListApp: (appId: string) => void;
 }
@@ -16,6 +17,7 @@ export function LibraryView({
   user,
   libraryApps,
   onOpenAddModal,
+  onEditApp,
   onOpenAuth,
   onListApp,
 }: LibraryViewProps) {
@@ -23,7 +25,6 @@ export function LibraryView({
 
   return (
     <div className="mx-auto max-w-[680px] px-4 pt-5 pb-28">
-      {/* Header matching tc_05_library.png */}
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-3xl font-extrabold tracking-tight text-white">
           {isTr ? 'Kütüphanem' : 'App Library'}
@@ -72,7 +73,9 @@ export function LibraryView({
             {isTr ? 'İlk uygulamanı kütüphaneye ekle' : 'Add your first app to Library'}
           </p>
           <p className="text-xs text-slate-400">
-            {isTr ? 'Sadece uygulama adı ve Play test linki yeterli.' : 'Just your app name and Play test URL.'}
+            {isTr
+              ? 'İkon yükle, adını ve Play Store linkini gir — 10 saniye.'
+              : 'Upload icon, enter app name & Play Store link — 10 seconds.'}
           </p>
         </button>
       ) : (
@@ -80,9 +83,13 @@ export function LibraryView({
           {libraryApps.map((app) => (
             <div
               key={app.id}
-              className="flex items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-[#181d24] p-3.5"
+              className="flex items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-[#181d24] p-3.5 transition-colors hover:bg-[#1d232c]"
             >
-              <div className="flex min-w-0 items-center gap-3.5">
+              <button
+                type="button"
+                onClick={() => onEditApp(app)}
+                className="flex min-w-0 flex-1 items-center gap-3.5 text-left"
+              >
                 <AppIcon
                   name={app.name}
                   iconUrl={app.iconUrl}
@@ -91,11 +98,9 @@ export function LibraryView({
                 />
                 <div className="min-w-0">
                   <p className="truncate text-[15px] font-bold text-white">{app.name}</p>
-                  <p className="mt-0.5 truncate text-xs text-slate-400">
-                    {app.testersCount}/12 {isTr ? 'deneyici' : 'testers'} · {app.developerName}
-                  </p>
+                  <p className="mt-0.5 truncate text-xs text-slate-400">{app.developerName}</p>
                 </div>
-              </div>
+              </button>
 
               <div className="flex shrink-0 items-center gap-2">
                 {app.isListed ? (
@@ -122,19 +127,27 @@ export function LibraryView({
                 >
                   <Play className="h-4 w-4 fill-current" />
                 </a>
+
+                <button
+                  type="button"
+                  onClick={() => onEditApp(app)}
+                  className="text-slate-500 hover:text-white"
+                  aria-label="Edit app"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
               </div>
             </div>
           ))}
         </div>
       )}
 
-      {/* Tip Box matching tc_05_library.png */}
       <div className="mt-5 flex items-start gap-3 rounded-2xl border border-[#4f5bff]/20 bg-[#151a28] p-4 text-xs leading-relaxed text-slate-300">
         <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
         <p>
           {isTr
-            ? 'Kayıtlı uygulamaların burada durur. Ana Sayfada hızlı listeleyebilir veya Gruplar sekmesinden 16’lı bir ekibe tek tıkla katılabilirsin; bilgilerin otomatik dolar.'
-            : 'Your saved apps stay here. Head to Home to list on Quick Apps, or open Packs to join a 16-dev squad with one tap—all your links fill in automatically.'}
+            ? 'Kayıtlı uygulamaların burada durur. Bir uygulamaya dokunarak ikonunu veya bilgilerini düzenleyebilir, Ana Sayfada listeleyebilir veya 16’lı bir Pack’a tek tıkla katılabilirsin.'
+            : 'Tap any saved app to edit its icon or details, list it on Home, or drop it into a 16-dev Pack in one tap.'}
         </p>
       </div>
     </div>
