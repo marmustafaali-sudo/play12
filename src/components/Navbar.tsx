@@ -31,7 +31,7 @@ export function Navbar({
 }: NavbarProps) {
   return (
     <header className="sticky top-0 z-40 border-b border-white/[0.06] bg-[#0b0b0c]/85 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-[1276px] items-center justify-between gap-4 px-4 sm:px-6">
+      <div className="mx-auto flex h-16 max-w-[1040px] items-center justify-between gap-4 px-4 sm:px-6">
         <div className="flex items-center gap-8">
           <button
             type="button"

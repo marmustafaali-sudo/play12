@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Search, SlidersHorizontal, CheckCircle2 } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Search, Check, CheckCircle2 } from 'lucide-react';
 import { translations } from './i18n';
 import { SEED_APPS } from './data/seedApps';
 import { getTodayUtcKey, loadInitialLanguage, saveLanguage } from './lib/storage';
@@ -16,7 +16,6 @@ import {
   updateProfileName,
 } from './lib/api';
 import type {
-  AppCategory,
   AuthUser,
   Language,
   NewAppInput,
@@ -27,19 +26,12 @@ import { Navbar, type ActiveTab } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
 import { AppCard } from './components/AppCard';
 import { SubmitAppModal } from './components/SubmitAppModal';
+import { JoinTestModal } from './components/JoinTestModal';
 import { AuthModal } from './components/AuthModal';
 import { DashboardView } from './components/DashboardView';
 import { GuideView } from './components/GuideView';
 
-type StatusFilter = 'all' | 'needs' | 'reached';
-const ALL_CATEGORIES: AppCategory[] = [
-  'games',
-  'tools',
-  'productivity',
-  'education',
-  'lifestyle',
-  'finance',
-];
+type SimpleFilter = 'all' | 'needs';
 
 export function App() {
   const [lang, setLang] = useState<Language>(loadInitialLanguage);
@@ -49,15 +41,16 @@ export function App() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [memberships, setMemberships] = useState<Record<string, TesterMembership>>({});
   const [searchQuery, setSearchQuery] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState<'all' | AppCategory>('all');
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [filterMode, setFilterMode] = useState<SimpleFilter>('all');
   const [isSubmitOpen, setIsSubmitOpen] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const [joiningApp, setJoiningApp] = useState<TestApp | null>(null);
+  const [joinLoading, setJoinLoading] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
-  const marketplaceRef = useRef<HTMLElement | null>(null);
   const todayKey = getTodayUtcKey();
   const t = translations[lang];
+  const isTr = lang === 'tr';
 
   useEffect(() => {
     saveLanguage(lang);
@@ -132,11 +125,17 @@ export function App() {
     setIsSubmitOpen(true);
   };
 
-  const handleJoinTest = async (appId: string) => {
+  const handleStartJoin = (app: TestApp) => {
     if (!requireAuth()) return;
-    const target = apps.find((a) => a.id === appId);
-    if (!target || memberships[appId]) return;
+    if (memberships[app.id]) return;
+    setJoiningApp(app);
+  };
 
+  const handleConfirmJoin = async (appId: string) => {
+    const target = apps.find((a) => a.id === appId);
+    if (!target) return;
+
+    setJoinLoading(true);
     try {
       const res = await joinAppTest(appId);
       setUser((prev) => (prev ? { ...prev, karma: res.karma } : prev));
@@ -149,6 +148,8 @@ export function App() {
       showToast(t.toast.joinedApp(target.name));
     } catch {
       showToast(t.auth.errors.generic);
+    } finally {
+      setJoinLoading(false);
     }
   };
 
@@ -204,12 +205,19 @@ export function App() {
     showToast(t.dashboard.nameSaved);
   };
 
+  const pendingCheckinApps = useMemo(
+    () =>
+      apps.filter((app) => {
+        const m = memberships[app.id];
+        return Boolean(m && !m.checkinDates.includes(todayKey));
+      }),
+    [apps, memberships, todayKey]
+  );
+
   const filteredApps = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return apps.filter((app) => {
-      if (categoryFilter !== 'all' && app.category !== categoryFilter) return false;
-      if (statusFilter === 'needs' && app.testersCount >= app.targetTesters) return false;
-      if (statusFilter === 'reached' && app.testersCount < app.targetTesters) return false;
+      if (filterMode === 'needs' && app.testersCount >= app.targetTesters) return false;
       if (!q) return true;
       return (
         app.name.toLowerCase().includes(q) ||
@@ -219,7 +227,7 @@ export function App() {
         app.descriptionEn.toLowerCase().includes(q)
       );
     });
-  }, [apps, categoryFilter, statusFilter, searchQuery]);
+  }, [apps, filterMode, searchQuery]);
 
   const testingCount = Object.keys(memberships).length;
 
@@ -242,142 +250,102 @@ export function App() {
         {activeTab === 'apps' && (
           <>
             <HeroSection
-              t={t}
               lang={lang}
               apps={apps}
               onOpenSubmit={handleOpenSubmit}
-              onScrollToApps={() =>
-                marketplaceRef.current?.scrollIntoView({ behavior: 'smooth' })
-              }
+              onOpenGuide={() => setActiveTab('guide')}
             />
 
-            {/* How It Works — Clean React Bits architectural 3-column grid */}
-            <section className="mx-auto max-w-[1276px] px-4 py-14 sm:px-6">
-              <div className="mb-9 flex flex-wrap items-end justify-between gap-4">
-                <h2 className="rb-heading max-w-xl text-3xl font-medium text-[#fafafa] sm:text-[40px]">
-                  {t.howItWorks.title}
-                </h2>
-                <p className="max-w-md text-sm leading-relaxed text-[#a4a4ab]">
-                  {t.howItWorks.subtitle}
-                </p>
-              </div>
-
-              <div className="grid divide-y divide-white/[0.07] overflow-hidden rounded-[18px] border border-white/[0.075] bg-[#111113] md:grid-cols-3 md:divide-x md:divide-y-0">
-                {t.howItWorks.steps.map((item) => (
-                  <div key={item.step} className="p-6 sm:p-7">
-                    <span className="font-mono text-xs text-[#7c7c85]">{item.step}</span>
-                    <h3 className="mt-3 text-base font-medium text-[#fafafa]">{item.title}</h3>
-                    <p className="mt-2 text-sm leading-relaxed text-[#a4a4ab]">{item.desc}</p>
+            <section className="mx-auto max-w-[1040px] px-4 py-8 sm:px-6 sm:py-10">
+              {/* 1-Click Daily Check-in Strip (Only shown if user has pending check-ins today) */}
+              {pendingCheckinApps.length > 0 && (
+                <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-emerald-400/20 bg-emerald-400/[0.06] px-4 py-3">
+                  <span className="text-xs font-medium text-emerald-200">
+                    {isTr
+                      ? `Bugün check-in bekleyen ${pendingCheckinApps.length} uygulaman var:`
+                      : `${pendingCheckinApps.length} app(s) waiting for today's check-in:`}
+                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    {pendingCheckinApps.map((app) => (
+                      <button
+                        key={app.id}
+                        type="button"
+                        onClick={() => void handleCheckin(app.id)}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-[8px] bg-emerald-400 px-3 text-xs font-medium text-[#0b0b0c] hover:bg-emerald-300"
+                      >
+                        <Check className="h-3.5 w-3.5" />
+                        {app.name}
+                      </button>
+                    ))}
                   </div>
-                ))}
-              </div>
-            </section>
-
-            {/* App Exchange Marketplace */}
-            <section
-              ref={marketplaceRef}
-              className="mx-auto max-w-[1276px] border-t border-white/[0.06] px-4 py-14 sm:px-6"
-            >
-              <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
-                <div>
-                  <h2 className="rb-heading text-3xl font-medium text-[#fafafa] sm:text-[40px]">
-                    {t.marketplace.title}
-                  </h2>
-                  <p className="mt-2 text-sm text-[#a4a4ab]">{t.marketplace.subtitle}</p>
                 </div>
+              )}
 
-                {/* Status Filter Pills */}
-                <div className="inline-flex self-start rounded-[10px] border border-white/[0.08] bg-[#151517] p-1">
-                  {(
-                    [
-                      ['all', t.marketplace.filterAll],
-                      ['needs', t.marketplace.filterNeedsTesters],
-                      ['reached', t.marketplace.filterReached],
-                    ] as const
-                  ).map(([value, label]) => (
-                    <button
-                      key={value}
-                      type="button"
-                      onClick={() => setStatusFilter(value)}
-                      className={`rounded-[7px] px-3 py-1.5 text-xs font-medium transition-colors ${
-                        statusFilter === value
-                          ? 'bg-[#fafafa] text-[#0b0b0c]'
-                          : 'text-[#a4a4ab] hover:text-white'
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Search & Category Bar */}
-              <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+              {/* Minimal Search + 2-Tab Filter */}
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="relative flex-1">
                   <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
                   <input
                     type="search"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder={t.marketplace.searchPlaceholder}
-                    className="w-full rounded-[10px] border border-white/[0.08] bg-[#151517] py-2.5 pl-10 pr-4 text-sm text-white placeholder:text-zinc-500 focus:border-white/25 focus:outline-none"
+                    placeholder={isTr ? 'Uygulama ara...' : 'Search apps...'}
+                    className="w-full rounded-[10px] border border-white/[0.08] bg-[#151517] py-2 pl-10 pr-4 text-sm text-white placeholder:text-zinc-500 focus:border-white/25 focus:outline-none"
                   />
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <SlidersHorizontal className="h-4 w-4 text-zinc-500" />
-                  <select
-                    value={categoryFilter}
-                    onChange={(e) => setCategoryFilter(e.target.value as 'all' | AppCategory)}
-                    className="rounded-[10px] border border-white/[0.08] bg-[#151517] px-3.5 py-2.5 text-sm font-medium text-zinc-200 focus:border-white/25 focus:outline-none"
+                <div className="inline-flex self-start rounded-[10px] border border-white/[0.08] bg-[#151517] p-1">
+                  <button
+                    type="button"
+                    onClick={() => setFilterMode('all')}
+                    className={`rounded-[7px] px-3 py-1.5 text-xs font-medium transition-colors ${
+                      filterMode === 'all'
+                        ? 'bg-[#fafafa] text-[#0b0b0c]'
+                        : 'text-[#a4a4ab] hover:text-white'
+                    }`}
                   >
-                    <option value="all" className="bg-[#151517]">
-                      {t.marketplace.allCategories}
-                    </option>
-                    {ALL_CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat} className="bg-[#151517]">
-                        {t.categories[cat]}
-                      </option>
-                    ))}
-                  </select>
+                    {t.marketplace.filterAll}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFilterMode('needs')}
+                    className={`rounded-[7px] px-3 py-1.5 text-xs font-medium transition-colors ${
+                      filterMode === 'needs'
+                        ? 'bg-[#fafafa] text-[#0b0b0c]'
+                        : 'text-[#a4a4ab] hover:text-white'
+                    }`}
+                  >
+                    {isTr ? 'Deneyici Lazım (<12)' : 'Needs Testers (<12)'}
+                  </button>
                 </div>
               </div>
 
-              {/* Unified Directory List (Linear / React Bits style) */}
+              {/* Clean App List */}
               {loadingApps ? (
-                <div className="mt-6 divide-y divide-white/[0.06] overflow-hidden rounded-[16px] border border-white/[0.08] bg-[#111113]">
+                <div className="mt-5 divide-y divide-white/[0.06] overflow-hidden rounded-[16px] border border-white/[0.08] bg-[#111113]">
                   {Array.from({ length: 4 }).map((_, idx) => (
                     <div key={idx} className="h-20 animate-pulse px-5 py-4" />
                   ))}
                 </div>
               ) : filteredApps.length === 0 ? (
-                <div className="mt-6 rounded-[16px] border border-dashed border-white/[0.1] bg-[#111113]/40 p-12 text-center text-sm text-[#a4a4ab]">
+                <div className="mt-5 rounded-[16px] border border-dashed border-white/[0.1] bg-[#111113]/40 p-12 text-center text-sm text-[#a4a4ab]">
                   {t.marketplace.emptyState}
                 </div>
               ) : (
-                <div className="mt-6 overflow-hidden rounded-[16px] border border-white/[0.08] bg-[#111113]">
-                  <div className="hidden grid-cols-12 items-center border-b border-white/[0.07] bg-[#151517]/70 px-5 py-2.5 text-[11px] font-medium uppercase tracking-wider text-[#6d6d76] lg:grid">
-                    <span className="col-span-5">{lang === 'tr' ? 'Uygulama' : 'Application'}</span>
-                    <span className="col-span-3">{lang === 'tr' ? 'İlerleme' : 'Progress'}</span>
-                    <span className="col-span-4 text-right">
-                      {lang === 'tr' ? 'Bağlantılar & İşlem' : 'Links & Action'}
-                    </span>
-                  </div>
-                  <div className="divide-y divide-white/[0.06]">
-                    {filteredApps.map((app) => (
-                      <AppCard
-                        key={app.id}
-                        app={app}
-                        t={t}
-                        lang={lang}
-                        membership={memberships[app.id]}
-                        todayKey={todayKey}
-                        onJoinTest={(id) => void handleJoinTest(id)}
-                        onCheckin={(id) => void handleCheckin(id)}
-                        onAddFeedback={(id, text, device) => void handleAddFeedback(id, text, device)}
-                      />
-                    ))}
-                  </div>
+                <div className="mt-5 divide-y divide-white/[0.06] overflow-hidden rounded-[16px] border border-white/[0.08] bg-[#111113]">
+                  {filteredApps.map((app) => (
+                    <AppCard
+                      key={app.id}
+                      app={app}
+                      t={t}
+                      lang={lang}
+                      membership={memberships[app.id]}
+                      todayKey={todayKey}
+                      onStartJoin={handleStartJoin}
+                      onCheckin={(id) => void handleCheckin(id)}
+                      onAddFeedback={(id, text, device) => void handleAddFeedback(id, text, device)}
+                    />
+                  ))}
                 </div>
               )}
             </section>
@@ -405,21 +373,26 @@ export function App() {
       </main>
 
       <footer className="border-t border-white/[0.06] bg-[#0b0b0c]">
-        <div className="mx-auto flex max-w-[1276px] flex-col justify-between gap-4 px-4 py-8 text-xs text-[#7c7c85] sm:flex-row sm:items-center sm:px-6">
-          <div>
-            <p className="font-medium text-zinc-300">Play12 — {t.brandTagline}</p>
-            <p className="mt-1">{t.footer.desc}</p>
-            <p className="mt-1 text-[11px] text-zinc-600">{t.footer.disclaimer}</p>
-          </div>
-          <div className="shrink-0 text-right font-mono text-[11px] text-zinc-500">
-            {t.footer.builtFor}
-          </div>
+        <div className="mx-auto flex max-w-[1040px] flex-col justify-between gap-2 px-4 py-6 text-xs text-[#6d6d76] sm:flex-row sm:items-center sm:px-6">
+          <p>Play12 — {t.brandTagline}</p>
+          <p className="font-mono text-[11px]">{t.footer.builtFor}</p>
         </div>
       </footer>
+
+      {joiningApp && (
+        <JoinTestModal
+          app={joiningApp}
+          lang={lang}
+          loading={joinLoading}
+          onClose={() => setJoiningApp(null)}
+          onConfirmJoin={handleConfirmJoin}
+        />
+      )}
 
       {isSubmitOpen && (
         <SubmitAppModal
           t={t}
+          lang={lang}
           defaultDeveloperName={user?.name ?? 'Indie Dev'}
           onClose={() => setIsSubmitOpen(false)}
           onSubmit={(input) => void handleSubmitApp(input)}
