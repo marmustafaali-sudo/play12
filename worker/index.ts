@@ -1,6 +1,7 @@
 const SESSION_COOKIE_NAME = 'play12_session';
-const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30; // 30 days
+const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
 const PBKDF2_ITERATIONS = 100_000;
+const DEFAULT_COMMUNITY_GROUP = 'https://groups.google.com/g/play12-community';
 const VALID_CATEGORIES = new Set([
   'games',
   'tools',
@@ -34,6 +35,9 @@ interface AppRow {
   play_web_url: string;
   play_android_url: string;
   accent_color: string;
+  icon_url: string | null;
+  is_listed: number | null;
+  instructions: string | null;
   testers_count: number;
   target_testers: number;
   current_day: number;
@@ -59,6 +63,30 @@ interface FeedbackRow {
   note: string;
   device_info: string;
   created_at: string;
+}
+
+interface PackRow {
+  id: string;
+  name: string;
+  status: string;
+  max_slots: number;
+  duration_days: number;
+  current_day: number;
+  created_at: string;
+}
+
+interface PackMemberJoinRow {
+  pack_id: string;
+  app_id: string;
+  user_id: string | null;
+  joined_at: string;
+  app_name: string;
+  package_id: string;
+  developer_name: string;
+  icon_url: string | null;
+  accent_color: string;
+  google_group_url: string;
+  play_web_url: string;
 }
 
 function json(data: unknown, status = 200, extraHeaders?: HeadersInit): Response {
@@ -258,6 +286,38 @@ function serializeUser(user: UserRow) {
   };
 }
 
+function serializeApp(
+  row: AppRow,
+  currentUserId: string | null,
+  feedbacks: Array<{ id: string; author: string; text: string; device: string; createdAt: string }>
+) {
+  return {
+    id: row.id,
+    name: row.name,
+    packageId: row.package_id,
+    developerName: row.developer_name,
+    developerHandle: row.developer_handle,
+    category: row.category,
+    descriptionTr: row.description_tr,
+    descriptionEn: row.description_en,
+    googleGroupUrl: row.google_group_url,
+    playWebUrl: row.play_web_url,
+    playAndroidUrl: row.play_android_url,
+    accentColor: row.accent_color,
+    iconUrl: row.icon_url ?? '',
+    isListed: (row.is_listed ?? 1) === 1,
+    instructions: row.instructions ?? '',
+    testersCount: row.testers_count,
+    targetTesters: row.target_testers,
+    currentDay: row.current_day,
+    targetDays: row.target_days,
+    karmaReward: row.karma_reward || 20,
+    createdAt: row.created_at,
+    isOwn: Boolean(currentUserId && row.owner_user_id === currentUserId),
+    feedbacks,
+  };
+}
+
 async function readJsonBody<T>(request: Request): Promise<T | null> {
   try {
     return (await request.json()) as T;
@@ -323,17 +383,15 @@ export default {
         const passwordHash = await hashPassword(password);
 
         await env.DB.prepare(
-          'INSERT INTO users (id, email, name, handle, password_hash, karma) VALUES (?, ?, ?, ?, ?, 30)'
+          'INSERT INTO users (id, email, name, handle, password_hash, karma) VALUES (?, ?, ?, ?, ?, 40)'
         )
           .bind(id, email, name, handle, passwordHash)
           .run();
 
         const cookie = await createSession(id, url, env);
-        console.log(JSON.stringify({ event: 'user_registered', userId: id }));
-
         return json(
           {
-            user: { id, email, name, handle, karma: 30 },
+            user: { id, email, name, handle, karma: 40 },
             memberships: {},
           },
           201,
@@ -357,24 +415,14 @@ export default {
           .bind(email)
           .first<UserRow>();
 
-        if (!user) {
-          return json({ error: 'INVALID_CREDENTIALS' }, 401);
-        }
+        if (!user) return json({ error: 'INVALID_CREDENTIALS' }, 401);
 
         const valid = await verifyPassword(password, user.password_hash);
-        if (!valid) {
-          return json({ error: 'INVALID_CREDENTIALS' }, 401);
-        }
+        if (!valid) return json({ error: 'INVALID_CREDENTIALS' }, 401);
 
         const cookie = await createSession(user.id, url, env);
         const memberships = await getUserMemberships(user.id, env);
-        console.log(JSON.stringify({ event: 'user_logged_in', userId: user.id }));
-
-        return json(
-          { user: serializeUser(user), memberships },
-          200,
-          { 'set-cookie': cookie }
-        );
+        return json({ user: serializeUser(user), memberships }, 200, { 'set-cookie': cookie });
       }
 
       // POST /api/auth/logout
@@ -407,7 +455,7 @@ export default {
       if (pathname === '/api/apps' && method === 'GET') {
         const user = await getAuthenticatedUser(request, env);
         const [appsRes, feedbacksRes] = await Promise.all([
-          env.DB.prepare('SELECT * FROM apps ORDER BY created_at DESC LIMIT 100').all<AppRow>(),
+          env.DB.prepare('SELECT * FROM apps ORDER BY created_at DESC LIMIT 120').all<AppRow>(),
           env.DB.prepare(
             'SELECT id, app_id, user_id, author_handle, note, device_info, created_at FROM feedback_notes ORDER BY created_at DESC LIMIT 300'
           ).all<FeedbackRow>(),
@@ -429,33 +477,17 @@ export default {
           fbByApp.set(fb.app_id, list);
         }
 
-        const apps = appsRes.results.map((row) => ({
-          id: row.id,
-          name: row.name,
-          packageId: row.package_id,
-          developerName: row.developer_name,
-          developerHandle: row.developer_handle,
-          category: row.category,
-          descriptionTr: row.description_tr,
-          descriptionEn: row.description_en,
-          googleGroupUrl: row.google_group_url,
-          playWebUrl: row.play_web_url,
-          playAndroidUrl: row.play_android_url,
-          accentColor: row.accent_color,
-          testersCount: row.testers_count,
-          targetTesters: row.target_testers,
-          currentDay: row.current_day,
-          targetDays: row.target_days,
-          karmaReward: row.karma_reward,
-          createdAt: row.created_at,
-          isOwn: Boolean(user && row.owner_user_id === user.id),
-          feedbacks: fbByApp.get(row.id) ?? [],
-        }));
+        const allSerialized = appsRes.results.map((row) =>
+          serializeApp(row, user?.id ?? null, fbByApp.get(row.id) ?? [])
+        );
 
-        return json({ apps });
+        const apps = allSerialized.filter((a) => a.isListed);
+        const libraryApps = user ? allSerialized.filter((a) => a.isOwn) : [];
+
+        return json({ apps, libraryApps });
       }
 
-      // POST /api/apps
+      // POST /api/apps (Save to App Library, optionally list on Home immediately)
       if (pathname === '/api/apps' && method === 'POST') {
         const user = await getAuthenticatedUser(request, env);
         if (!user) return json({ error: 'AUTH_REQUIRED' }, 401);
@@ -471,23 +503,45 @@ export default {
           playWebUrl?: string;
           playAndroidUrl?: string;
           accentColor?: string;
+          iconUrl?: string;
+          instructions?: string;
+          listNow?: boolean;
         }>(request);
 
         const name = body?.name?.trim() ?? '';
         const packageId = body?.packageId?.trim() ?? '';
         const developerName = (body?.developerName?.trim() || user.name).slice(0, 60);
         const category = VALID_CATEGORIES.has(body?.category ?? '') ? body!.category! : 'tools';
-        const descriptionTr = (body?.descriptionTr?.trim() || body?.descriptionEn?.trim() || name).slice(0, 500);
-        const descriptionEn = (body?.descriptionEn?.trim() || body?.descriptionTr?.trim() || name).slice(0, 500);
-        const googleGroupUrl = body?.googleGroupUrl?.trim() ?? '';
+        const instructions = (body?.instructions?.trim() || '').slice(0, 400);
+        const descriptionTr = (
+          body?.descriptionTr?.trim() ||
+          instructions ||
+          body?.descriptionEn?.trim() ||
+          name
+        ).slice(0, 500);
+        const descriptionEn = (
+          body?.descriptionEn?.trim() ||
+          instructions ||
+          body?.descriptionTr?.trim() ||
+          name
+        ).slice(0, 500);
+        const googleGroupUrl =
+          body?.googleGroupUrl?.trim() && isValidHttpUrl(body.googleGroupUrl.trim())
+            ? body.googleGroupUrl.trim()
+            : DEFAULT_COMMUNITY_GROUP;
         const playWebUrl = body?.playWebUrl?.trim() ?? '';
         const playAndroidUrl = body?.playAndroidUrl?.trim() || playWebUrl;
         const accentColor = /^#[0-9a-fA-F]{6}$/.test(body?.accentColor ?? '')
           ? body!.accentColor!
-          : '#10b981';
+          : '#5b5bf7';
+        const iconUrl =
+          body?.iconUrl?.trim() && isValidHttpUrl(body.iconUrl.trim())
+            ? body.iconUrl.trim()
+            : '';
+        const isListed = body?.listNow === false ? 0 : 1;
 
         const pkgValid = /^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z0-9_]+)+$/.test(packageId);
-        if (!name || !pkgValid || !isValidHttpUrl(googleGroupUrl) || !isValidHttpUrl(playWebUrl)) {
+        if (!name || !pkgValid || !isValidHttpUrl(playWebUrl)) {
           return json({ error: 'INVALID_APP_DATA' }, 400);
         }
 
@@ -498,8 +552,9 @@ export default {
           `INSERT INTO apps (
             id, owner_user_id, name, package_id, developer_name, developer_handle, category,
             description_tr, description_en, google_group_url, play_web_url, play_android_url,
-            accent_color, testers_count, target_testers, current_day, target_days, karma_reward, created_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 12, 1, 14, 15, ?)`
+            accent_color, icon_url, is_listed, instructions,
+            testers_count, target_testers, current_day, target_days, karma_reward, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 12, 1, 14, 20, ?)`
         )
           .bind(
             id,
@@ -515,39 +570,172 @@ export default {
             playWebUrl,
             playAndroidUrl,
             accentColor,
+            iconUrl,
+            isListed,
+            instructions,
             createdAt
           )
           .run();
 
-        console.log(JSON.stringify({ event: 'app_submitted', appId: id, userId: user.id }));
-
-        return json(
+        const created = serializeApp(
           {
-            app: {
-              id,
-              name,
-              packageId,
-              developerName,
-              developerHandle: user.handle,
-              category,
-              descriptionTr,
-              descriptionEn,
-              googleGroupUrl,
-              playWebUrl,
-              playAndroidUrl,
-              accentColor,
-              testersCount: 1,
-              targetTesters: 12,
-              currentDay: 1,
-              targetDays: 14,
-              karmaReward: 15,
-              createdAt,
-              isOwn: true,
-              feedbacks: [],
-            },
+            id,
+            owner_user_id: user.id,
+            name,
+            package_id: packageId,
+            developer_name: developerName,
+            developer_handle: user.handle,
+            category,
+            description_tr: descriptionTr,
+            description_en: descriptionEn,
+            google_group_url: googleGroupUrl,
+            play_web_url: playWebUrl,
+            play_android_url: playAndroidUrl,
+            accent_color: accentColor,
+            icon_url: iconUrl,
+            is_listed: isListed,
+            instructions,
+            testers_count: 1,
+            target_testers: 12,
+            current_day: 1,
+            target_days: 14,
+            karma_reward: 20,
+            created_at: createdAt,
           },
-          201
+          user.id,
+          []
         );
+
+        return json({ app: created }, 201);
+      }
+
+      // POST /api/apps/:id/list (List a Library app onto Home Quick Apps)
+      const listMatch = pathname.match(/^\/api\/apps\/([^/]+)\/list$/);
+      if (listMatch && method === 'POST') {
+        const user = await getAuthenticatedUser(request, env);
+        if (!user) return json({ error: 'AUTH_REQUIRED' }, 401);
+        const appId = decodeURIComponent(listMatch[1]);
+
+        const app = await env.DB.prepare(
+          'SELECT id, owner_user_id FROM apps WHERE id = ? LIMIT 1'
+        )
+          .bind(appId)
+          .first<{ id: string; owner_user_id: string | null }>();
+
+        if (!app || app.owner_user_id !== user.id) {
+          return json({ error: 'APP_NOT_FOUND' }, 404);
+        }
+
+        await env.DB.prepare('UPDATE apps SET is_listed = 1 WHERE id = ?').bind(appId).run();
+        return json({ ok: true, appId });
+      }
+
+      // GET /api/packs
+      if (pathname === '/api/packs' && method === 'GET') {
+        const user = await getAuthenticatedUser(request, env);
+        const [packsRes, membersRes] = await Promise.all([
+          env.DB.prepare('SELECT * FROM packs ORDER BY created_at DESC LIMIT 20').all<PackRow>(),
+          env.DB.prepare(
+            `SELECT pm.pack_id, pm.app_id, pm.user_id, pm.joined_at,
+                    a.name AS app_name, a.package_id, a.developer_name, a.icon_url,
+                    a.accent_color, a.google_group_url, a.play_web_url
+             FROM pack_members pm
+             INNER JOIN apps a ON a.id = pm.app_id
+             ORDER BY pm.joined_at ASC`
+          ).all<PackMemberJoinRow>(),
+        ]);
+
+        const byPack = new Map<string, PackMemberJoinRow[]>();
+        for (const m of membersRes.results) {
+          const list = byPack.get(m.pack_id) ?? [];
+          list.push(m);
+          byPack.set(m.pack_id, list);
+        }
+
+        const packs = packsRes.results.map((pack) => {
+          const rows = byPack.get(pack.id) ?? [];
+          const members = rows.map((r) => ({
+            appId: r.app_id,
+            name: r.app_name,
+            packageId: r.package_id,
+            developerName: r.developer_name,
+            iconUrl: r.icon_url ?? '',
+            accentColor: r.accent_color,
+            googleGroupUrl: r.google_group_url,
+            playWebUrl: r.play_web_url,
+            isOwn: Boolean(user && r.user_id === user.id),
+          }));
+
+          return {
+            id: pack.id,
+            name: pack.name,
+            status: pack.status,
+            maxSlots: pack.max_slots,
+            durationDays: pack.duration_days,
+            currentDay: pack.current_day,
+            isUserMember: members.some((m) => m.isOwn),
+            members,
+          };
+        });
+
+        return json({ packs });
+      }
+
+      // POST /api/packs/:id/join
+      const packJoinMatch = pathname.match(/^\/api\/packs\/([^/]+)\/join$/);
+      if (packJoinMatch && method === 'POST') {
+        const user = await getAuthenticatedUser(request, env);
+        if (!user) return json({ error: 'AUTH_REQUIRED' }, 401);
+
+        const packId = decodeURIComponent(packJoinMatch[1]);
+        const body = await readJsonBody<{ appId?: string }>(request);
+        const appId = body?.appId?.trim() ?? '';
+
+        if (!appId) return json({ error: 'APP_REQUIRED' }, 400);
+
+        const [pack, app, currentMembers] = await Promise.all([
+          env.DB.prepare('SELECT * FROM packs WHERE id = ? LIMIT 1')
+            .bind(packId)
+            .first<PackRow>(),
+          env.DB.prepare('SELECT id, owner_user_id FROM apps WHERE id = ? LIMIT 1')
+            .bind(appId)
+            .first<{ id: string; owner_user_id: string | null }>(),
+          env.DB.prepare('SELECT app_id, user_id FROM pack_members WHERE pack_id = ?')
+            .bind(packId)
+            .all<{ app_id: string; user_id: string | null }>(),
+        ]);
+
+        if (!pack) return json({ error: 'PACK_NOT_FOUND' }, 404);
+        if (!app || app.owner_user_id !== user.id) return json({ error: 'APP_NOT_OWNED' }, 403);
+        if (pack.status !== 'open' || currentMembers.results.length >= pack.max_slots) {
+          return json({ error: 'PACK_FULL' }, 409);
+        }
+        if (currentMembers.results.some((m) => m.app_id === appId)) {
+          return json({ error: 'ALREADY_IN_PACK' }, 409);
+        }
+
+        const memberId = `pm-${crypto.randomUUID()}`;
+        await env.DB.prepare(
+          'INSERT INTO pack_members (id, pack_id, app_id, user_id) VALUES (?, ?, ?, ?)'
+        )
+          .bind(memberId, packId, appId, user.id)
+          .run();
+
+        const nextCount = currentMembers.results.length + 1;
+        if (nextCount >= pack.max_slots) {
+          const nextPackId = `pack-${crypto.randomUUID().slice(0, 8)}`;
+          const packNumber = Math.floor(Math.random() * 90) + 10;
+          await env.DB.batch([
+            env.DB.prepare(
+              "UPDATE packs SET status = 'active', current_day = 1 WHERE id = ?"
+            ).bind(packId),
+            env.DB.prepare(
+              "INSERT INTO packs (id, name, status, max_slots, duration_days, current_day) VALUES (?, ?, 'open', 16, 16, 0)"
+            ).bind(nextPackId, `Pack Alpha #${packNumber}`),
+          ]);
+        }
+
+        return json({ ok: true, packId, appId, count: nextCount }, 201);
       }
 
       // Dynamic /api/apps/:id/(join|checkin|feedback)
@@ -565,11 +753,10 @@ export default {
           .bind(appId)
           .first<{ id: string; name: string; karma_reward: number; testers_count: number }>();
 
-        if (!app) {
-          return json({ error: 'APP_NOT_FOUND' }, 404);
-        }
+        if (!app) return json({ error: 'APP_NOT_FOUND' }, 404);
 
         const today = getTodayUtc();
+        const reward = app.karma_reward || 20;
 
         if (action === 'join') {
           const existing = await env.DB.prepare(
@@ -578,9 +765,7 @@ export default {
             .bind(appId, user.id)
             .first<{ id: string }>();
 
-          if (existing) {
-            return json({ error: 'ALREADY_JOINED' }, 409);
-          }
+          if (existing) return json({ error: 'ALREADY_JOINED' }, 409);
 
           const membershipId = crypto.randomUUID();
           const initialDates = JSON.stringify([today]);
@@ -593,13 +778,13 @@ export default {
               'UPDATE apps SET testers_count = testers_count + 1 WHERE id = ?'
             ).bind(appId),
             env.DB.prepare('UPDATE users SET karma = karma + ? WHERE id = ?').bind(
-              app.karma_reward,
+              reward,
               user.id
             ),
           ]);
 
           return json({
-            karma: user.karma + app.karma_reward,
+            karma: user.karma + reward,
             testersCount: app.testers_count + 1,
             membership: {
               appId,
@@ -617,9 +802,7 @@ export default {
             .bind(appId, user.id)
             .first<MembershipRow>();
 
-          if (!membership) {
-            return json({ error: 'NOT_JOINED' }, 400);
-          }
+          if (!membership) return json({ error: 'NOT_JOINED' }, 400);
 
           let dates: string[] = [];
           try {
@@ -629,9 +812,7 @@ export default {
             dates = [];
           }
 
-          if (dates.includes(today)) {
-            return json({ error: 'ALREADY_CHECKED_IN' }, 409);
-          }
+          if (dates.includes(today)) return json({ error: 'ALREADY_CHECKED_IN' }, 409);
 
           const nextDates = [...dates, today];
           const nextDays = Math.min(14, membership.days_completed + 1);
@@ -659,9 +840,7 @@ export default {
           const text = body?.text?.trim().slice(0, 500) ?? '';
           const device = (body?.device?.trim() || 'Android Device').slice(0, 80);
 
-          if (!text) {
-            return json({ error: 'EMPTY_FEEDBACK' }, 400);
-          }
+          if (!text) return json({ error: 'EMPTY_FEEDBACK' }, 400);
 
           const fbId = `fb-${crypto.randomUUID()}`;
           await env.DB.prepare(

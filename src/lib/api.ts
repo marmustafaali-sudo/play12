@@ -1,4 +1,11 @@
-import type { AuthUser, FeedbackNote, NewAppInput, TestApp, TesterMembership } from '../types';
+import type {
+  AuthUser,
+  FeedbackNote,
+  NewAppInput,
+  Pack,
+  TestApp,
+  TesterMembership,
+} from '../types';
 
 export class ApiError extends Error {
   code: string;
@@ -69,14 +76,32 @@ export function updateProfileName(name: string): Promise<{ user: AuthUser }> {
   });
 }
 
-export function fetchApps(): Promise<{ apps: TestApp[] }> {
-  return apiRequest<{ apps: TestApp[] }>('/api/apps');
+export function fetchApps(): Promise<{ apps: TestApp[]; libraryApps: TestApp[] }> {
+  return apiRequest<{ apps: TestApp[]; libraryApps: TestApp[] }>('/api/apps');
 }
 
 export function submitNewApp(input: NewAppInput): Promise<{ app: TestApp }> {
   return apiRequest<{ app: TestApp }>('/api/apps', {
     method: 'POST',
     body: JSON.stringify(input),
+  });
+}
+
+export function listLibraryApp(appId: string): Promise<{ ok: boolean; appId: string }> {
+  return apiRequest(`/api/apps/${encodeURIComponent(appId)}/list`, { method: 'POST' });
+}
+
+export function fetchPacks(): Promise<{ packs: Pack[] }> {
+  return apiRequest<{ packs: Pack[] }>('/api/packs');
+}
+
+export function joinPack(
+  packId: string,
+  appId: string
+): Promise<{ ok: boolean; packId: string; appId: string; count: number }> {
+  return apiRequest(`/api/packs/${encodeURIComponent(packId)}/join`, {
+    method: 'POST',
+    body: JSON.stringify({ appId }),
   });
 }
 

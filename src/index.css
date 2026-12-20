@@ -2,29 +2,20 @@
 
 :root {
   color-scheme: dark;
-  --bg-body: #0b0b0c;
-  --bg-card: #151517;
-  --bg-elevated: #1b1b1e;
-  --bg-hover: #252528;
-  --border-primary: #353538;
-  --border-secondary: #2b2b2f;
-  --border-subtle: rgba(255, 255, 255, 0.075);
-  --text-primary: #fafafa;
-  --text-muted: #a4a4ab;
+  --tc-bg: #0f1318;
+  --tc-surface: #181d24;
+  --tc-surface-hover: #1f2630;
+  --tc-border: rgba(255, 255, 255, 0.08);
+  --tc-primary: #4f5bff;
 }
 
 @layer base {
-  html {
-    background-color: var(--bg-body);
-    color: var(--text-primary);
-    scroll-behavior: smooth;
-  }
-
+  html,
   body {
+    background-color: var(--tc-bg);
+    color: #f8fafc;
     font-family: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    background-color: var(--bg-body);
-    color: var(--text-primary);
-    overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
   }
 
   code,
@@ -32,35 +23,4 @@
   .font-mono {
     font-family: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   }
-}
-
-.rb-heading {
-  letter-spacing: -0.042em;
-  line-height: 1.07;
-  text-wrap: balance;
-}
-
-.rb-glass {
-  background: rgba(21, 21, 23, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(20px) saturate(1.3);
-  -webkit-backdrop-filter: blur(20px) saturate(1.3);
-}
-
-.rb-pill-surface {
-  background: rgba(255, 255, 255, 0.055);
-  border: 1px solid rgba(255, 255, 255, 0.085);
-}
-
-@keyframes pulse-soft {
-  0%, 100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.45;
-  }
-}
-
-.animate-pulse-soft {
-  animation: pulse-soft 2.2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }

@@ -29,6 +29,9 @@ export interface TestApp {
   playWebUrl: string;
   playAndroidUrl: string;
   accentColor: string;
+  iconUrl: string;
+  isListed: boolean;
+  instructions: string;
   testersCount: number;
   targetTesters: number;
   currentDay: number;
@@ -39,11 +42,34 @@ export interface TestApp {
   feedbacks: FeedbackNote[];
 }
 
+export interface PackMember {
+  appId: string;
+  name: string;
+  packageId: string;
+  developerName: string;
+  iconUrl: string;
+  accentColor: string;
+  googleGroupUrl: string;
+  playWebUrl: string;
+  isOwn: boolean;
+}
+
+export interface Pack {
+  id: string;
+  name: string;
+  status: 'open' | 'active' | 'completed';
+  maxSlots: number;
+  durationDays: number;
+  currentDay: number;
+  isUserMember: boolean;
+  members: PackMember[];
+}
+
 export interface TesterMembership {
   appId: string;
   joinedAt: string;
   daysCompleted: number;
-  checkinDates: string[]; // YYYY-MM-DD (UTC)
+  checkinDates: string[];
 }
 
 export interface AuthUser {
@@ -65,4 +91,7 @@ export interface NewAppInput {
   playWebUrl: string;
   playAndroidUrl: string;
   accentColor: string;
+  iconUrl?: string;
+  instructions?: string;
+  listNow?: boolean;
 }
