@@ -270,14 +270,22 @@ function InlineGuide({ isTr }: { isTr: boolean }) {
       <p>
         <strong className="text-white">1.</strong>{' '}
         {isTr
-          ? 'groups.google.com üzerinde grubunu aç ve "Web’deki herkes katılabilir" yap.'
-          : 'Create a Google Group at groups.google.com and allow "Anyone on the web" to join.'}
+          ? 'Deneyici olarak 1 kez ortak topluluk grubuna katıl: '
+          : 'Join the official community group once as a tester: '}
+        <a
+          href="https://groups.google.com/g/play12testerc"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-mono text-[#7c85ff] underline"
+        >
+          groups.google.com/g/play12testerc
+        </a>
       </p>
       <p>
         <strong className="text-white">2.</strong>{' '}
         {isTr
-          ? 'Play Console → Kapalı Test → Deneyiciler kısmına bu Google Group e-postasını ekle.'
-          : 'Add that Google Group email in Play Console → Closed Testing → Testers.'}
+          ? 'Kendi uygulaman için Play Console → Kapalı Test → Deneyiciler kısmında Google Grupları seçeneğine play12testerc@googlegroups.com adresini ekle.'
+          : 'For your own app, add play12testerc@googlegroups.com under Play Console → Closed Testing → Testers → Google Groups.'}
       </p>
       <p>
         <strong className="text-white">3.</strong>{' '}

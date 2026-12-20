@@ -1,6 +1,9 @@
 import { useMemo, useState } from 'react';
-import { X, AlertCircle, HelpCircle } from 'lucide-react';
+import { X, AlertCircle, HelpCircle, Copy, Check } from 'lucide-react';
 import type { AppCategory, Language, NewAppInput } from '../types';
+
+const OFFICIAL_GROUP_URL = 'https://groups.google.com/g/play12testerc';
+const OFFICIAL_GROUP_EMAIL = 'play12testerc@googlegroups.com';
 
 interface SubmitAppModalProps {
   lang: Language;
@@ -38,7 +41,8 @@ export function SubmitAppModal({
   const [name, setName] = useState('');
   const [playWebUrl, setPlayWebUrl] = useState('');
   const [manualPackageId, setManualPackageId] = useState('');
-  const [googleGroupUrl, setGoogleGroupUrl] = useState('');
+  const [googleGroupUrl, setGoogleGroupUrl] = useState(OFFICIAL_GROUP_URL);
+  const [copiedEmail, setCopiedEmail] = useState(false);
   const [iconUrl, setIconUrl] = useState('');
   const [category, setCategory] = useState<AppCategory>('games');
   const [instructions, setInstructions] = useState('');
@@ -87,8 +91,7 @@ export function SubmitAppModal({
         category,
         descriptionTr: note,
         descriptionEn: note,
-        googleGroupUrl:
-          googleGroupUrl.trim() || 'https://groups.google.com/g/play12-community',
+        googleGroupUrl: googleGroupUrl.trim() || OFFICIAL_GROUP_URL,
         playWebUrl: playWebUrl.trim(),
         playAndroidUrl: `https://play.google.com/store/apps/details?id=${finalPackageId}`,
         accentColor: '#4f5bff',
@@ -183,6 +186,42 @@ export function SubmitAppModal({
             ) : null}
           </div>
 
+          {/* Official Shared Google Group Box */}
+          <div className="rounded-xl border border-emerald-400/20 bg-emerald-500/[0.07] p-3.5">
+            <p className="text-xs font-bold text-emerald-300">
+              {isTr ? 'Ortak Play12 Google Grubu (Hazır)' : 'Official Play12 Google Group (Ready)'}
+            </p>
+            <p className="mt-1 text-[11px] leading-relaxed text-slate-300">
+              {isTr
+                ? 'Yeni grup kurmana gerek yok! Play Console → Kapalı Test → Deneyiciler kısmına aşağıdaki e-postayı eklemen yeterli:'
+                : 'No need to create a new group! Just paste this email into Play Console → Closed Testing → Testers:'}
+            </p>
+            <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#12161d] px-3 py-2">
+              <code className="truncate font-mono text-xs text-white">{OFFICIAL_GROUP_EMAIL}</code>
+              <button
+                type="button"
+                onClick={() => {
+                  void navigator.clipboard?.writeText(OFFICIAL_GROUP_EMAIL);
+                  setCopiedEmail(true);
+                  window.setTimeout(() => setCopiedEmail(false), 2000);
+                }}
+                className="inline-flex shrink-0 items-center gap-1 rounded-md bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-white/20"
+              >
+                {copiedEmail ? (
+                  <>
+                    <Check className="h-3 w-3 text-emerald-400" />
+                    {isTr ? 'Kopyalandı' : 'Copied'}
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3 w-3" />
+                    {isTr ? 'Kopyala' : 'Copy'}
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-300">
               {isTr ? 'Google Group Linki' : 'Google Group URL'}
@@ -191,7 +230,7 @@ export function SubmitAppModal({
               type="url"
               value={googleGroupUrl}
               onChange={(e) => setGoogleGroupUrl(e.target.value)}
-              placeholder="https://groups.google.com/g/uygulaman-test"
+              placeholder={OFFICIAL_GROUP_URL}
               className={inputClass}
             />
           </div>

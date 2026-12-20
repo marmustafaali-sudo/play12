@@ -1,7 +1,7 @@
 const SESSION_COOKIE_NAME = 'play12_session';
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
 const PBKDF2_ITERATIONS = 100_000;
-const DEFAULT_COMMUNITY_GROUP = 'https://groups.google.com/g/play12-community';
+const DEFAULT_COMMUNITY_GROUP = 'https://groups.google.com/g/play12testerc';
 const VALID_CATEGORIES = new Set([
   'games',
   'tools',

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ChevronRight, Globe, Moon, Plus, Search, Check } from 'lucide-react';
+import { ChevronRight, Globe, Moon, Plus, Search, Check, ExternalLink } from 'lucide-react';
 import type { AuthUser, Language, TestApp, TesterMembership } from '../types';
 import { AppIcon } from './AppIcon';
 
@@ -89,6 +89,27 @@ export function HomeView({
           ? 'Puan kazanmak için bu uygulamaları test edin...'
           : 'Test these apps to earn points...'}
       </p>
+
+      {/* Official Shared Google Group Banner (Join once for all apps) */}
+      <a
+        href="https://groups.google.com/g/play12testerc"
+        target="_blank"
+        rel="noopener noreferrer"
+        className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-[#4f5bff]/25 bg-[#151a28] px-4 py-3 text-xs transition-colors hover:border-[#4f5bff]/50 hover:bg-[#1a2133]"
+      >
+        <div className="min-w-0">
+          <p className="font-bold text-white">
+            {isTr ? '1. Adım: Ortak Google Grubuna Katıl' : 'Step 1: Join Official Google Group'}
+          </p>
+          <p className="mt-0.5 truncate font-mono text-[11px] text-slate-400">
+            play12testerc@googlegroups.com
+          </p>
+        </div>
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-[#4f5bff] px-3 py-1.5 font-bold text-white">
+          {isTr ? 'Katıl' : 'Join'}
+          <ExternalLink className="h-3 w-3" />
+        </span>
+      </a>
 
       {/* Search Bar */}
       <div className="relative mt-4">
